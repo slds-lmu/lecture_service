@@ -56,11 +56,11 @@ copy-all:
 	mkdir -p ../../exercises-pdf
 	cp $(SHEETS:.qmd=_ex.pdf) $(SHEETS:.qmd=_all.pdf) ../../exercises-pdf/
 
-# run the solution notebooks top to bottom and save them with their outputs, as
-# 256-color PNGs (README.md#notebooks); needs Jupyter with the kernels they declare
+# run the solution notebooks top to bottom and save them with their outputs
+# (README.md#notebooks); needs Jupyter with the kernels they declare
 notebooks:
 	for nb in $(NOTEBOOKS); do \
-		$(JUPYTER) nbconvert --to notebook --execute --inplace --config ../_quarto/compact_png.py $$nb || exit 1; \
+		$(JUPYTER) nbconvert --to notebook --execute --inplace $$nb || exit 1; \
 	done
 
 # one solution HTML for a quick check, e.g. make classification_1, then clean up

@@ -50,7 +50,7 @@ One `.qmd` produces an interactive HTML and two PDFs.
   | File or folder | Belongs to | `make update` |
   |---|---|---|
   | `_quarto.yml` (formats, theme, filters), `quarto.mk` (targets of a chapter), `Makefile` (targets for all sheets), `.gitignore`, `README.md` (this file) | template | replaces them |
-  | `_quarto/`: sheet header with math macros and toolbar (`header.qmd`), CSS (`theme.scss`), LaTeX preamble, Lua filters (`filters.lua`), helper scripts, template for new sheets (`new-sheet.qmd`) | template | replaces the folder; files that are not in the template are deleted |
+  | `_quarto/`: sheet header with math macros and toolbar (`header.qmd`), CSS (`theme.scss`), LaTeX preamble, Lua filters (`filters.lua`), helper scripts, example sheet that new sheets are copied from (`example/`) | template | replaces the folder; files that are not in the template are deleted |
   | `_lecture.yml`: course subtitle and further lecture-wide Quarto options ([Adopting the template](#adopting-the-template)) | lecture | never touches it |
   | `_lecture/` (optional): lecture-specific files referenced in `_lecture.yml` or sourced by sheets, e.g. extra CSS or R helpers | lecture | never touches it |
   | chapter folders, `data/`, environment files, legacy folders (e.g. `*-tex/`, `chapter.mk`) | lecture | never touches them |
@@ -59,9 +59,9 @@ One `.qmd` produces an interactive HTML and two PDFs.
 
 ## Writing a new sheet
 
-The template of a sheet is `_quarto/new-sheet.qmd`. Start every sheet from it with `make new-sheet`, not by copying another sheet, and keep its structure:
+The template of a sheet is the example sheet `_quarto/example/example.qmd` with its two notebooks. Start every sheet from it with `make new-sheet`, not by copying another sheet, and keep its structure:
 
-1. In `exercises/`: `make new-sheet chapter=<chapter> sheet=<sheet>` (names as in [Files and ownership](#files-and-ownership); `code=no` for a pen-and-paper sheet). It creates `<chapter>/<sheet>.qmd` with notebook links and embeds filled in, the two notebooks with example cells, and the chapter's `Makefile`; it never overwrites a file. (The template's `{{…}}` syntax is explained in `_quarto/new_sheet.py`.)
+1. In `exercises/`: `make new-sheet chapter=<chapter> sheet=<sheet>` (names as in [Files and ownership](#files-and-ownership)). It copies the example to `<chapter>/<sheet>.qmd` with notebook links and embeds filled in, copies the two notebooks with their example cells, and creates the chapter's `Makefile`; it never overwrites a file. For a pen-and-paper sheet, delete the two notebooks and, in the `.qmd`, the `notebook-view` block, the libraries hint and the code tabsets.
 2. In the `.qmd`, replace the placeholders, which are written as `[…]` so the new sheet renders right away, and leave out what the sheet does not need (rules in [Markup rules](#markup-rules)). The code tabset under b) is only for code handed out with a task (e.g. data generation); most code tasks have code only in the solution.
 3. In the notebooks, replace the example cells with the `import` cell and the labeled cells the sheet embeds, with the same labels in R and Python ([Notebooks](#notebooks)).
 4. In the chapter folder: `make notebooks` runs the notebooks and saves their outputs; `make <sheet>` renders the solution HTML for a quick look; `make all` builds the three outputs and copies the PDFs to `exercises-pdf/` ([Outputs and build](#outputs-and-build)).
@@ -155,7 +155,7 @@ The template of a sheet is `_quarto/new-sheet.qmd`. Start every sheet from it wi
 
 - Block types: only `::: {.sol}` ([Solutions](#solutions)), `::: {.indent}` ([Code](#code), [Figures](#figures-and-tables)) and `::: {.hint}` ([Hints](#hints)). `.sol` and `.indent` are written at the start of the line and indent themselves by one list level in HTML and PDF. No hand-made `content-visible` / `<details>` wrappers around solutions or hints (only extras inside a solution use `<details>`).
 - Why `.indent`: Quarto pastes the cells of `{{< embed >}}` into the Markdown before Pandoc reads it, without the indentation of the shortcode, so an indented embed ends the subtask's list item and breaks a tabset around it. A figure chunk would stay in the list item, but in the PDF a tall figure inside the list can push a whole exercise to the next page.
-- Implementation: `_quarto/filters.lua` turns the blocks into `<details>` (HTML) and mdframed environments (PDF) and keeps labels, small tables and caption lines with what follows; `_quarto/theme.scss` (flatly's light theme only, system font) and `_quarto/pdf-preamble.tex` hold the CSS (indentation, list numbering, toolbar, printing, code font size) and the LaTeX setup. Their comments explain the details.
+- Implementation: `_quarto/filters.lua` turns the blocks into `<details>` (HTML) and mdframed environments (PDF) and keeps labels, small tables and caption lines with what follows; `_quarto/theme.scss` (flatly's light theme only, system font) and `_quarto/pdf-preamble.tex` hold the CSS (indentation, list numbering, toolbar, printing) and the LaTeX setup. Their comments explain the details.
 - No raw LaTeX for layout (`\vspace`, `\newpage`, `\hfill`, `\\`, `\noindent`); the HTML drops it. If the PDF needs a page break, use `{{< pagebreak >}}`.
 - Links: `[text](url)`. Data files link to `https://github.com/slds-lmu/<repo>/blob/<branch>/exercises/data/<file>`.
 - Language: English.
@@ -167,7 +167,7 @@ The template of a sheet is `_quarto/new-sheet.qmd`. Start every sheet from it wi
 - **Content** of `sol_<sheet>_R.ipynb` and `sol_<sheet>_py.ipynb`:
   - an import cell at the top, labeled `import` (embedded by the libraries hint)
   - per exercise a Markdown cell `## Solution <N>: <Title>`, followed by the cells of the exercise in the order of the sheet: code handed out with a task and solution code
-  - run top to bottom and saved with outputs before the sheet is rendered: `make notebooks` in the chapter folder runs `jupyter nbconvert --to notebook --execute --inplace --config ../_quarto/compact_png.py` on every `sol_` notebook of the chapter. The config stores the figures as 256-color PNGs: much smaller notebooks and HTML, no visible change. For a notebook saved from Jupyter or VS Code, run that command without `--execute`.
+  - run top to bottom and saved with outputs before the sheet is rendered: `make notebooks` in the chapter folder runs `jupyter nbconvert --to notebook --execute --inplace` on every `sol_` notebook of the chapter.
 - **Further notebooks:** a lecture may hand out more notebooks, e.g. I2ML's `ex_` notebooks for students; they are embedded and listed in `notebook-view` like the `sol_` notebooks.
 - **Data:** read from `../data/<file>` (relative to the notebook). R may use built-in data sets of its packages (e.g. mlr3's `tsk("bike_sharing")`). New data sets go into `exercises/data/`.
 - **Randomness:** set a seed in every notebook that draws random numbers. R and Python draw different numbers even with the same seed, so both languages use the same data set and the same settings (sample sizes, grids, hyperparameters), and the solution text must not depend on exact random values. Where it does, store the data in `exercises/data/` and read it in both languages.
@@ -189,9 +189,9 @@ The template of a sheet is `_quarto/new-sheet.qmd`. Start every sheet from it wi
   | `make notebooks` | chapter | runs the `sol_` notebooks and saves them with their outputs ([Notebooks](#notebooks)) |
   | `make clean` | chapter | removes temporary files |
   | `make all` | `exercises/` | `make all` in every chapter, one after the other; run chapters one after another in any case, since `clean` deletes the shared `exercises/.quarto` |
-  | `make new-sheet chapter=<chapter> sheet=<sheet>` | `exercises/` | creates a sheet ([Writing a new sheet](#writing-a-new-sheet)); `code=no` for a pen-and-paper sheet |
-  | `make deps` | `exercises/` | lists the R packages the sheets need to render (knitr, rmarkdown, the packages of the figure chunks); `install=yes` installs the missing ones |
-  | `make check` | `exercises/` | the render check of CI (`_quarto/check.sh`): renders `_ex.pdf`, HTML and `_all.pdf` of every chapter (CI: of the chapters a pull request affects); fails if a render fails, an `_ex.pdf` contains "Solution", or a folder with sheets has no chapter `Makefile` |
+  | `make new-sheet chapter=<chapter> sheet=<sheet>` | `exercises/` | creates a sheet ([Writing a new sheet](#writing-a-new-sheet)) |
+  | `make deps` | `exercises/` | lists the R packages the sheets need to render (knitr, rmarkdown, the packages of the figure chunks) and installs the missing ones (`_quarto/deps.R`) |
+  | `make check` | `exercises/` | the render check of CI: renders `_ex.pdf`, HTML and `_all.pdf` of every chapter, or of the chapters given as `chapters="<chapter> ..."` (CI: the chapters a pull request touches); fails if a render fails or an `_ex.pdf` contains "Solution" |
   | `make update` | `exercises/` | updates the template files ([Adopting the template](#adopting-the-template)) |
 
 - Render with Quarto 1.10 (CI uses 1.10.19), after re-running every notebook that changed ([Notebooks](#notebooks)).
@@ -271,7 +271,7 @@ Sheets written in LaTeX, Rnw or Rmd are converted into the format above.
   rm update-exercises.sh
   ```
 
-  Without a course website: `subtitle: "<course name>"`. Keep the quotes: YAML reads a value starting with `[` as a list. To use a lecture_service branch, give it as the last argument of `bash update-exercises.sh`.
+  Without a course website: `subtitle: "<course name>"`. Keep the quotes: YAML reads a value starting with `[` as a list. To use a lecture_service branch, give it as the argument of `bash update-exercises.sh`.
 - **`_lecture.yml`** holds what differs between lectures. Example (I2ML):
 
   ```yaml
@@ -281,7 +281,7 @@ Sheets written in LaTeX, Rnw or Rmd are converted into the format above.
   Further Quarto options for all sheets of the lecture can go here as well. The file is merged into `_quarto.yml`: single values set in `_lecture.yml` win, lists are combined (e.g. `filters: [_lecture/extra.lua]` runs in addition to the shared filters). Files these options refer to belong in `exercises/_lecture/`. Without `_lecture.yml`, the build stops: Quarto would otherwise drop the subtitle without a warning.
   Quarto treats a value that matches the name of a file or folder as a path, so a subtitle without link that equals a chapter name (e.g. `Demo` next to `demo/`) comes out as `../Demo`.
 - **Update** with `make update` in `exercises/` (`branch=<name>` for a lecture_service branch). It downloads lecture_service and replaces the template files ([Files and ownership](#files-and-ownership)). Review the changes with `git diff`, re-render the sheets if the layout changed, and commit.
-- **CI:** the workflow `pr-exercise-check.yaml` runs the render check (`make check`, [Outputs and build](#outputs-and-build)) on pull requests that change `exercises/` or `latex-math/` and uploads the rendered files; it does nothing in lectures without `exercises/_lecture.yml`. Lectures synced with lecture_service get it with `make update-service`; others copy it from lecture_service's `service/.github/workflows/`.
+- **CI:** the workflow `pr-exercise-check.yaml` runs the render check (`make check`, [Outputs and build](#outputs-and-build)) on pull requests that change `exercises/` or `latex-math/` and uploads the rendered files. Copy it once from lecture_service's `exercises-template/` to the lecture's `.github/workflows/`; `make update` does not touch it, so copy it again when it changes in the template.
 
 ## Design decision: code lives in notebooks
 

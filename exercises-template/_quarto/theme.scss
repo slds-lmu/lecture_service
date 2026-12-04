@@ -4,27 +4,7 @@
 // (San Francisco on Apple devices, Segoe UI on Windows, Roboto on Android, Arial otherwise).
 $web-font-path: false;
 
-$link-color: #6495ed;
-$callout-color-tip: #40e0d0;
-$callout-color-warning: #ffbd33;
-
-// Add code font size
-$code-font-size: 0.89em; // Adjust this value as needed
-
 /*-- scss:rules --*/
-code,
-pre code {
-    font-size: $code-font-size !important;
-}
-
-// For print media (when printing HTML to PDF)
-@media print {
-
-    code,
-    pre code {
-        font-size: 0.97em !important;
-    }
-}
 
 // CSS of the sheets:
 // 1. indentation of the two block types of filters.lua (.sol, .indent)
@@ -57,18 +37,6 @@ ol[type="a"]>li::before {
     content: counter(list-alpha, lower-alpha) ") ";
     position: absolute;
     left: -1.4em;
-}
-
-/* Increase body font size for callout tips */
-.callout-tip.callout-style-default .callout-body {
-    font-size: 1rem !important;
-}
-
-/* Incease body and title fond size for callout notes*/
-.callout-note.callout-style-default .callout-header,
-.callout-note.callout-style-default .callout-body,
-.callout-note.callout-style-default .callout-title {
-    font-size: 1rem !important;
 }
 
 /* Toolbar (header.qmd): stays at the top while scrolling */
