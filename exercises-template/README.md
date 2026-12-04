@@ -34,6 +34,7 @@ One `.qmd` produces an interactive HTML and two PDFs.
 - **PDFs** (handout, website):
   - `_ex.pdf`: tasks and hints, no solutions.
   - `_all.pdf`: tasks, hints and all solutions, both languages one after the other.
+  - They look like the HTML printed from the browser: sans-serif text at 10pt, 2 cm margins, title and subtitle left-aligned, headings not bold, callouts in the HTML's colours, solutions marked by a line on the left.
   - Without the `solution` profile, solutions are removed from the output, not just hidden, so solution-free versions can be published before the solution release.
 
 ## Files and ownership
@@ -98,7 +99,7 @@ The template of a sheet is the example sheet `_quarto/example/example.qmd` with 
 
 ### Subtasks
 
-- `a)`, `b)`, `c)` at the start of the line, one per task. Letters continue through the exercise, although solution blocks interrupt the list, and restart at `a)` in the next exercise (and in each tab of an exercise written once for R and once for Python). Write every letter as it should appear: the outputs use the letters of the source. The PDF shows them as `a)`, the HTML as `a.`.
+- `a)`, `b)`, `c)` at the start of the line, one per task. Letters continue through the exercise, although solution blocks interrupt the list, and restart at `a)` in the next exercise (and in each tab of an exercise written once for R and once for Python). Write every letter as it should appear: the outputs use the letters of the source. Both outputs show them as `a)` (Safari shows `a.` in the HTML).
 - Everything that belongs to a subtask (further paragraphs, sub-items, tables, hints) is indented 3 spaces, aligned with the text after `a) `. Exception: embeds and figures go into an `.indent` block ([Code](#code), [Figures](#figures-and-tables)), and whatever of the subtask follows such a block goes into the same block, not indented.
 - Sub-items: `(i)`, `(ii)`, … or `-` bullets, indented 3 spaces, i.e. a nested list of the subtask. They get no solution blocks of their own ([Solutions](#solutions)).
 - Text that introduces the following subtasks (new data, a new assumption) stands at the start of the line, between two subtasks.

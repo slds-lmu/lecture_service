@@ -17,6 +17,13 @@ $web-font-path: false;
     margin-left: 2em;
 }
 
+/* Subtasks a), b), ... as in the PDF (the HTML would show a., b., ...).
+   list-item is the list's own counter, so it continues after a solution
+   (<ol start="2">). Safari ignores content in ::marker and keeps a. */
+ol[type="a"] > li::marker {
+    content: counter(list-item, lower-alpha) ") ";
+}
+
 /* Toolbar (header.qmd): stays at the top while scrolling */
 #solution-buttons-header {
     position: sticky;
@@ -76,6 +83,12 @@ $web-font-path: false;
 
     pre, blockquote, .cell-output {
         page-break-inside: avoid;
+    }
+
+    /* solutions marked by a line on the left, as in the PDF */
+    .sol {
+        border-left: 1px solid black;
+        padding-left: 0.5em;
     }
 
     a {
