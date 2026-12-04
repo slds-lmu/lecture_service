@@ -10,15 +10,6 @@ SHEETS := $(wildcard *.qmd)
 NOTEBOOKS := $(wildcard sol_*.ipynb)
 JUPYTER ?= jupyter
 
-# Quarto silently skips a missing metadata file, so without ../_lecture.yml the
-# sheets would lose the course subtitle without any warning: stop instead.
-NO_CONFIG_GOALS := clean copy-all notebooks
-ifeq ($(wildcard ../_lecture.yml),)
-ifneq ($(filter-out $(NO_CONFIG_GOALS),$(or $(MAKECMDGOALS),all)),)
-$(error exercises/_lecture.yml is missing; see exercises/README.md#adopting-the-template)
-endif
-endif
-
 # the committed outputs: <sheet>.html, <sheet>_ex.pdf, <sheet>_all.pdf
 all: expdf solhtml solpdf clean copy-all
 

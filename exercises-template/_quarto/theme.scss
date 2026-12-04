@@ -8,35 +8,13 @@ $web-font-path: false;
 
 // CSS of the sheets:
 // 1. indentation of the two block types of filters.lua (.sol, .indent)
-// 2. list numbering a), b), c) instead of 1., 2., 3. or a., b., c., restarting in every exercise
-// 3. the toolbar (header.qmd) and printing from the browser
+// 2. the toolbar (header.qmd) and printing from the browser
 
 /* The two block types of filters.lua: indented by one list level,
    i.e. aligned with the text of the subtasks a), b), ... */
 .indent,
 .sol {
     margin-left: 2em;
-}
-
-/* List numbering a), b), c) */
-section.level2,
-.level2 {
-    counter-reset: list-alpha;
-}
-
-ol[type="a"] {
-    list-style-type: none;
-}
-
-ol[type="a"]>li {
-    counter-increment: list-alpha;
-    position: relative;
-}
-
-ol[type="a"]>li::before {
-    content: counter(list-alpha, lower-alpha) ") ";
-    position: absolute;
-    left: -1.4em;
 }
 
 /* Toolbar (header.qmd): stays at the top while scrolling */

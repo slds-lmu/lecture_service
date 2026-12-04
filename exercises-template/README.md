@@ -98,7 +98,7 @@ The template of a sheet is the example sheet `_quarto/example/example.qmd` with 
 
 ### Subtasks
 
-- `a)`, `b)`, `c)` at the start of the line, one per task. Letters continue through the exercise, although solution blocks interrupt the list, and restart at `a)` in the next exercise (and in each tab of an exercise written once for R and once for Python).
+- `a)`, `b)`, `c)` at the start of the line, one per task. Letters continue through the exercise, although solution blocks interrupt the list, and restart at `a)` in the next exercise (and in each tab of an exercise written once for R and once for Python). Write every letter as it should appear: the outputs use the letters of the source. The PDF shows them as `a)`, the HTML as `a.`.
 - Everything that belongs to a subtask (further paragraphs, sub-items, tables, hints) is indented 3 spaces, aligned with the text after `a) `. Exception: embeds and figures go into an `.indent` block ([Code](#code), [Figures](#figures-and-tables)), and whatever of the subtask follows such a block goes into the same block, not indented.
 - Sub-items: `(i)`, `(ii)`, … or `-` bullets, indented 3 spaces, i.e. a nested list of the subtask. They get no solution blocks of their own ([Solutions](#solutions)).
 - Text that introduces the following subtasks (new data, a new assumption) stands at the start of the line, between two subtasks.
@@ -155,7 +155,7 @@ The template of a sheet is the example sheet `_quarto/example/example.qmd` with 
 
 - Block types: only `::: {.sol}` ([Solutions](#solutions)), `::: {.indent}` ([Code](#code), [Figures](#figures-and-tables)) and `::: {.hint}` ([Hints](#hints)). `.sol` and `.indent` are written at the start of the line and indent themselves by one list level in HTML and PDF. No hand-made `content-visible` / `<details>` wrappers around solutions or hints (only extras inside a solution use `<details>`).
 - Why `.indent`: Quarto pastes the cells of `{{< embed >}}` into the Markdown before Pandoc reads it, without the indentation of the shortcode, so an indented embed ends the subtask's list item and breaks a tabset around it. A figure chunk would stay in the list item, but in the PDF a tall figure inside the list can push a whole exercise to the next page.
-- Implementation: `_quarto/filters.lua` turns the blocks into `<details>` (HTML) and mdframed environments (PDF) and keeps labels, small tables and caption lines with what follows; `_quarto/theme.scss` (flatly's light theme only, system font) and `_quarto/pdf-preamble.tex` hold the CSS (indentation, list numbering, toolbar, printing) and the LaTeX setup. Their comments explain the details.
+- Implementation: `_quarto/filters.lua` turns the blocks into `<details>` (HTML) and mdframed environments (PDF) and keeps labels, small tables and caption lines with what follows; `_quarto/theme.scss` (flatly's light theme only, system font) and `_quarto/pdf-preamble.tex` hold the CSS (indentation, toolbar, printing) and the LaTeX setup. Their comments explain the details.
 - No raw LaTeX for layout (`\vspace`, `\newpage`, `\hfill`, `\\`, `\noindent`); the HTML drops it. If the PDF needs a page break, use `{{< pagebreak >}}`.
 - Links: `[text](url)`. Data files link to `https://github.com/slds-lmu/<repo>/blob/<branch>/exercises/data/<file>`.
 - Language: English.
@@ -278,7 +278,7 @@ Sheets written in LaTeX, Rnw or Rmd are converted into the format above.
   subtitle: "[Introduction to Machine Learning](https://slds-lmu.github.io/i2ml/)"
   ```
 
-  Further Quarto options for all sheets of the lecture can go here as well. The file is merged into `_quarto.yml`: single values set in `_lecture.yml` win, lists are combined (e.g. `filters: [_lecture/extra.lua]` runs in addition to the shared filters). Files these options refer to belong in `exercises/_lecture/`. Without `_lecture.yml`, the build stops: Quarto would otherwise drop the subtitle without a warning.
+  Further Quarto options for all sheets of the lecture can go here as well. The file is merged into `_quarto.yml`: single values set in `_lecture.yml` win, lists are combined (e.g. `filters: [_lecture/extra.lua]` runs in addition to the shared filters). Files these options refer to belong in `exercises/_lecture/`. Without `_lecture.yml`, Quarto renders the sheets without the subtitle and without a warning.
   Quarto treats a value that matches the name of a file or folder as a path, so a subtitle without link that equals a chapter name (e.g. `Demo` next to `demo/`) comes out as `../Demo`.
 - **Update** with `make update` in `exercises/` (`branch=<name>` for a lecture_service branch). It downloads lecture_service and replaces the template files ([Files and ownership](#files-and-ownership)). Review the changes with `git diff`, re-render the sheets if the layout changed, and commit.
 - **CI:** the workflow `pr-exercise-check.yaml` runs the render check (`make check`, [Outputs and build](#outputs-and-build)) on pull requests that change `exercises/` or `latex-math/` and uploads the rendered files. Copy it once from lecture_service's `exercises-template/` to the lecture's `.github/workflows/`; `make update` does not touch it, so copy it again when it changes in the template.
