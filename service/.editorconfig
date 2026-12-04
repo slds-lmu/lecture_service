@@ -14,7 +14,6 @@ insert_final_newline = true # POSIX compliant, expected by many tools
 indent_style = space
 indent_size = 2
 
-# Tab indentation (no size specified): make requires tabs in recipes,
-# also in included makefiles such as slides/tex.mk or exercises/quarto.mk
-[{Makefile,*.mk}]
+# Tab indentation (no size specified)
+[Makefile]
 indent_style = tab
