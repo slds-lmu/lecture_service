@@ -13,11 +13,13 @@ JUPYTER ?= jupyter
 # the committed outputs: <sheet>.html, <sheet>_ex.pdf, <sheet>_all.pdf
 all: expdf solhtml solpdf clean copy-all
 
-# every loop stops at the first failed render (|| exit 1), so make reports it
+# every loop stops at the first failed render (|| exit 1), so make reports it;
+# compact-html.ts then makes the HTML ~40% smaller (comments in the script)
 solhtml:
 	for file in $(SHEETS); do \
 		quarto render $$file --profile=solution --to html || exit 1; \
 	done
+	quarto run ../_quarto/compact-html.ts $(SHEETS:.qmd=.html)
 
 solpdf:
 	for file in $(SHEETS); do \
@@ -29,6 +31,7 @@ exhtml:
 	for file in $(SHEETS); do \
 		quarto render $$file --to html --output "$${file%.qmd}_ex.html" || exit 1; \
 	done
+	quarto run ../_quarto/compact-html.ts $(SHEETS:.qmd=_ex.html)
 
 expdf:
 	for file in $(SHEETS); do \
@@ -47,11 +50,12 @@ copy-all:
 	mkdir -p ../../exercises-pdf
 	cp $(SHEETS:.qmd=_ex.pdf) $(SHEETS:.qmd=_all.pdf) ../../exercises-pdf/
 
-# run the solution notebooks top to bottom and save them with their outputs
-# (README.md#notebooks); needs Jupyter with the kernels they declare
+# run the solution notebooks top to bottom and save them with their outputs, the figures
+# as compact 256-color PNGs (_quarto/compact_png.py; README.md#notebooks); needs Jupyter
+# with the kernels they declare, and Pillow
 notebooks:
 	for nb in $(NOTEBOOKS); do \
-		$(JUPYTER) nbconvert --to notebook --execute --inplace $$nb || exit 1; \
+		$(JUPYTER) nbconvert --to notebook --execute --inplace --config ../_quarto/compact_png.py $$nb || exit 1; \
 	done
 
 # one solution HTML for a quick check, e.g. make classification_1, then clean up

@@ -24,7 +24,7 @@ ol[type="a"] > li::marker {
     content: counter(list-item, lower-alpha) ") ";
 }
 
-/* Toolbar (header.qmd): stays at the top while scrolling */
+/* Toolbar (header.qmd): one line of buttons, stays at the top while scrolling */
 #solution-buttons-header {
     position: sticky;
     top: 0;
@@ -32,13 +32,95 @@ ol[type="a"] > li::marker {
     padding: 10px;
     border-bottom: 2px solid #ddd;
     z-index: 1000;
-    text-align: center;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5em;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
     margin-bottom: 20px;
+
+    .btn {
+        white-space: nowrap;
+    }
 }
 
-/* Printing ("Print" button): only the sheet, without toolbar and sidebars */
+/* The menu of "Print…": a checkbox per part, then the Print button */
+#print-options {
+    padding: 0.5em 1em;
+    min-width: 11em;
+
+    .print-options-title {
+        font-weight: bold;
+        margin-bottom: 0.25em;
+    }
+
+    .form-check {
+        display: block;
+        margin-bottom: 0.25em;
+        cursor: pointer;
+    }
+
+    .btn {
+        width: 100%;
+        margin-top: 0.5em;
+    }
+}
+
+/* Buttons and print options only for what the sheet has: solutions (only with
+   the solution profile), hints, R/Python tabsets (not on pen-and-paper sheets) */
+body:not(:has(.sol)) #toggle-solutions-btn,
+body:not(:has(.sol)) #print-options [data-part="solutions"],
+body:not(:has(.hint)) #print-options [data-part="hints"],
+body:not(:has(.panel-tabset[data-group="language"])) #print-options [data-part="language"] {
+    display: none;
+}
+
+/* Printing: only the sheet, without toolbar and sidebars. What it contains is
+   chosen under "Print…" (header.qmd), which sets the print-* classes on <body>;
+   without them (no JavaScript), it is what is visible on screen. */
 @media print {
+    body.print-no-hints .hint,
+    body.print-no-solutions .sol {
+        display: none !important;
+    }
+
+    /* printed hints and solutions are expanded: their labels without the
+       disclosure triangle, as in the PDF */
+    body.print-options summary {
+        list-style: none;
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+    }
+
+    /* R/Python tabsets (panes marked with data-lang by header.qmd): the checked
+       languages one after the other, without the tab bar; labeled with their
+       language if both are printed */
+    body.print-options {
+        .panel-tabset[data-group="language"] > .nav-tabs {
+            display: none !important;
+        }
+
+        .tab-pane[data-lang] {
+            display: block !important;
+            opacity: 1 !important;
+        }
+
+        &.print-no-r .tab-pane[data-lang="R"],
+        &.print-no-python .tab-pane[data-lang="Python"],
+        &.print-no-r.print-no-python .panel-tabset[data-group="language"] {
+            display: none !important;
+        }
+
+        &:not(.print-no-r):not(.print-no-python) .tab-pane[data-lang]::before {
+            content: attr(data-lang);
+            display: block;
+            font-weight: bold;
+            margin-bottom: 0.5em;
+        }
+    }
+
     @page {
         margin: 2cm;
     }
@@ -95,10 +177,4 @@ ol[type="a"] > li::marker {
         text-decoration: none !important;
         color: black !important;
     }
-}
-
-/* No "Only R" / "Only Python" on sheets without R/Python tabsets (pen-and-paper
-   sheets); every tabset of the group has both languages */
-body:not(:has(.panel-tabset[data-group="language"])) #solution-buttons-header [data-lang] {
-    display: none;
 }

@@ -11,6 +11,7 @@ format:
     toc: true
     embed-resources: true
     format-links: false
+    anchor-sections: false  # its link icon on headings needs the icon font, which _quarto/compact-html.ts removes
     # HTML only: as a global knitr option it would also reach the PDF, where knitr
     # then sizes the figures by their 300 dpi (a 5in figure becomes 15.6in wide)
     knitr:

@@ -27,8 +27,8 @@ One `.qmd` produces an interactive HTML and two PDFs.
 
 - **HTML** (on screen, for the exercise session and self-study):
   - Solutions and hints are collapsed. Open them one by one; "Show All Solutions" opens (or closes) every solution at once, including everything nested in a solution, but no hints outside solutions.
-  - Code appears in R and Python tabs. Choosing a language in one tabset switches every tabset on the page, and the choice carries over to the next sheet (Quarto's tabset group `language`, remembered by the browser). "Only R" / "Only Python" do the same; pen-and-paper sheets have no language tabs, and the two buttons are hidden there.
-  - "Print" prints (or saves as PDF) exactly what is visible. Students pick their language and the solutions they want opened, then print their own version; toolbar, table of contents and sidebars are left out.
+  - Code appears in R and Python tabs. Choosing a language in one tabset switches every tabset on the page, and the choice carries over to the next sheet (Quarto's tabset group `language`, remembered by the browser).
+  - "Print…" opens the print options: Hints, Solutions, R, Python (each only if the sheet has it), then prints (or saves as PDF) the student's own version. Checked hints and solutions are printed expanded, checked languages one after the other (labeled if both); everything unchecked is left out, regardless of what is open on screen. The choice also applies to the browser's own print command and is remembered for the next sheet (all checked by default). Toolbar, table of contents and sidebars are left out.
   - Table of contents and a "Notebooks" list linking to the sheet's notebooks on GitHub (to run the code of the tasks and solutions).
   - A single self-contained file (`embed-resources: true`) that can be passed on as one file. Formulas need internet: MathJax loads from jsDelivr when the page opens. The text uses the reader's system font.
 - **PDFs** (handout, website):
@@ -168,7 +168,7 @@ The template of a sheet is the example sheet `_quarto/example/example.qmd` with 
 - **Content** of `sol_<sheet>_R.ipynb` and `sol_<sheet>_py.ipynb`:
   - an import cell at the top, labeled `import` (embedded by the libraries hint)
   - per exercise a Markdown cell `## Solution <N>: <Title>`, followed by the cells of the exercise in the order of the sheet: code handed out with a task and solution code
-  - run top to bottom and saved with outputs before the sheet is rendered: `make notebooks` in the chapter folder runs `jupyter nbconvert --to notebook --execute --inplace` on every `sol_` notebook of the chapter.
+  - run top to bottom and saved with outputs before the sheet is rendered: `make notebooks` in the chapter folder runs `jupyter nbconvert --to notebook --execute --inplace` on every `sol_` notebook of the chapter. Its config `_quarto/compact_png.py` stores the figures as 256-color PNGs: much smaller notebooks, HTML and PDFs, no visible change. To compact a notebook without running it again, see the comment in that file.
 - **Further notebooks:** a lecture may hand out more notebooks, e.g. I2ML's `ex_` notebooks for students; they are embedded and listed in `notebook-view` like the `sol_` notebooks.
 - **Data:** read from `../data/<file>` (relative to the notebook). R may use built-in data sets of its packages (e.g. mlr3's `tsk("bike_sharing")`). New data sets go into `exercises/data/`.
 - **Randomness:** set a seed in every notebook that draws random numbers. R and Python draw different numbers even with the same seed, so both languages use the same data set and the same settings (sample sizes, grids, hyperparameters), and the solution text must not depend on exact random values. Where it does, store the data in `exercises/data/` and read it in both languages.
@@ -197,9 +197,10 @@ The template of a sheet is the example sheet `_quarto/example/example.qmd` with 
 
 - Render with Quarto 1.10 (CI uses 1.10.19), after re-running every notebook that changed ([Notebooks](#notebooks)).
 - `embed-resources` downloads the scripts a page links to and embeds them. If that fails (e.g. an antivirus scanning HTTPS connections), Pandoc keeps the link and the render log says "Could not fetch resource"; the HTML still works but is not fully self-contained.
+- `make solhtml` and `make exhtml` then run `_quarto/compact-html.ts` (with `quarto run`, no extra dependency), which makes every HTML ~540 KB (~40%) smaller without visible change: the theme CSS goes into a `<style>` block instead of a 1.5× larger data URI, and the unused Bootstrap icon font is removed (hence `anchor-sections: false` in `_quarto.yml`). A plain `quarto render` skips this; its HTML is just larger.
 - HTML must keep all features listed in [What you get](#what-you-get).
 - PDF must print as a handout without manual fixes (no cut-off code, no orphaned headings). Check both PDFs by eye before committing them.
-- Toolchain: Quarto; R with the packages from `make deps`; LaTeX with pdfLaTeX (with TinyTeX, Quarto installs missing packages itself; a minimal TeX Live also needs `mdframed`, `needspace` and `enumitem`); `pdftotext` (poppler) for `make check`; Jupyter with the kernels `ir` and `python3` to re-run the notebooks.
+- Toolchain: Quarto; R with the packages from `make deps`; LaTeX with pdfLaTeX (with TinyTeX, Quarto installs missing packages itself; a minimal TeX Live also needs `mdframed`, `needspace` and `enumitem`); `pdftotext` (poppler) for `make check`; Jupyter with the kernels `ir` and `python3` and Pillow (installed with matplotlib) to re-run the notebooks.
 
 ## Checklist before committing
 
