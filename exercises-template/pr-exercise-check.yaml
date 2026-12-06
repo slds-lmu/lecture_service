@@ -1,9 +1,11 @@
 # Render check of the Quarto exercise sheets. It belongs to the exercise template
 # (lecture_service: exercises-template/); copy it to .github/workflows/ of the lecture and
 # only change it in the template.
-# - renders exercise PDF, solution HTML and solution PDF of the chapters a pull request touches
-#   (all chapters if it touches no chapter, e.g. only shared files, or when started by hand)
-# - fails if a render fails or an _ex.pdf contains "Solution"
+# - renders exercise PDF, solution HTML and solution PDF of the chapters a pull request touches;
+#   all chapters if it touches a shared file (SHARED in exercises/Makefile: _quarto/, _quarto.yml,
+#   quarto.mk, data/, latex-math/, ...) or when started by hand; none if it touches only legacy
+#   folders or other files
+# - fails if a render fails or an _ex.pdf contains a "Solution" label
 # - uploads the rendered files as an artifact
 # The check itself is `make check` in exercises/, which also runs locally.
 # Note: pull requests opened by other workflows with the default token (e.g. update-latex-math)
@@ -55,7 +57,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          chapters=$(git diff --name-only "$BASE_SHA"...HEAD -- exercises 2> /dev/null | cut -d/ -f2 | sort -u | tr '\n' ' ') || true
+          # changed top-level entries of exercises/, and latex-math if it changed
+          chapters=$(git diff --name-only "$BASE_SHA"...HEAD -- exercises latex-math 2> /dev/null | sed -e 's|^exercises/||' -e 's|/.*||' | sort -u | tr '\n' ' ') || true
           make -C exercises check chapters="$chapters"
 
       - name: Upload rendered sheets

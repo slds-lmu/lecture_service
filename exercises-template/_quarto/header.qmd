@@ -38,12 +38,12 @@ with the "solution" profile, see filters.lua), hints, R/Python tabsets. -->
 
 <script>
 // "Show All Solutions" / "Hide All Solutions": opens or closes every solution
-// block (.sol) and everything nested in it; hints outside solutions stay as they are
+// block (.sol) and everything nested in it; hints outside solutions stay as they are.
+// A click does what the label says, also after solutions were opened one by one.
 function toggleAllSolutions() {
-  const sols = document.querySelectorAll('.sol details');
-  const open = !Array.from(sols).every(d => d.open);
-  sols.forEach(d => { d.open = open; });
   const btn = document.getElementById('toggle-solutions-btn');
+  const open = btn.textContent.startsWith('Show');
+  document.querySelectorAll('.sol details').forEach(d => { d.open = open; });
   btn.textContent = open ? 'Hide All Solutions' : 'Show All Solutions';
   btn.classList.toggle('btn-success', open);
   btn.classList.toggle('btn-danger', !open);
@@ -69,10 +69,15 @@ function printSheet() {
   const options = { hints: true, solutions: true, R: true, Python: true };
   try { Object.assign(options, JSON.parse(localStorage.getItem(key))); } catch (e) {}
 
+  // the Print… button names the parts left out, so a choice remembered from an
+  // earlier sheet is visible before printing (also with the browser's print command)
+  const printBtn = document.getElementById('print-btn');
   const apply = () => {
     for (const [part, on] of Object.entries(options)) {
       document.body.classList.toggle('print-no-' + part.toLowerCase(), !on);
     }
+    const off = Object.keys(options).filter(part => !options[part]);
+    printBtn.textContent = off.length ? 'Print… (no ' + off.join(', ') + ')' : 'Print…';
   };
   document.body.classList.add('print-options');
   apply();

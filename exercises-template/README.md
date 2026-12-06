@@ -26,16 +26,17 @@ Further:
 One `.qmd` produces an interactive HTML and two PDFs.
 
 - **HTML** (on screen, for the exercise session and self-study):
-  - Solutions and hints are collapsed. Open them one by one; "Show All Solutions" opens (or closes) every solution at once, including everything nested in a solution, but no hints outside solutions.
+  - Solutions and hints are collapsed, framed like the callouts (solutions blue, hints amber; on screen only, printed as in the PDF). Open them one by one; "Show All Solutions" opens (or closes) every solution at once, including everything nested in a solution, but no hints outside solutions.
   - Code appears in R and Python tabs. Choosing a language in one tabset switches every tabset on the page, and the choice carries over to the next sheet (Quarto's tabset group `language`, remembered by the browser).
-  - "Print…" opens the print options: Hints, Solutions, R, Python (each only if the sheet has it), then prints (or saves as PDF) the student's own version. Checked hints and solutions are printed expanded, checked languages one after the other (labeled if both); everything unchecked is left out, regardless of what is open on screen. The choice also applies to the browser's own print command and is remembered for the next sheet (all checked by default). Toolbar, table of contents and sidebars are left out.
+  - "Print…" opens the print options: Hints, Solutions, R, Python (each only if the sheet has it), then prints (or saves as PDF) the student's own version. Checked hints and solutions are printed expanded, checked languages one after the other (labeled if both); everything unchecked is left out, regardless of what is open on screen. The choice also applies to the browser's own print command and is remembered for the next sheet (all checked by default). If a part is unchecked, the button says so, e.g. "Print… (no Python)". Toolbar, table of contents and sidebars are left out.
   - Table of contents and a "Notebooks" list linking to the sheet's notebooks on GitHub (to run the code of the tasks and solutions).
   - A single self-contained file (`embed-resources: true`) that can be passed on as one file. Formulas need internet: MathJax loads from jsDelivr when the page opens. The text uses the reader's system font.
 - **PDFs** (handout, website):
   - `_ex.pdf`: tasks and hints, no solutions.
   - `_all.pdf`: tasks, hints and all solutions, both languages one after the other.
-  - They look like the HTML printed from the browser: sans-serif text at 10pt, 2 cm margins, title and subtitle left-aligned, headings not bold, callouts in the HTML's colours, solutions marked by a line on the left.
-  - Without the `solution` profile, solutions are removed from the output, not just hidden, so solution-free versions can be published before the solution release.
+  - They look like the HTML printed from the browser: A4, sans-serif text at 10pt, 2 cm margins, title and subtitle left-aligned, headings not bold, callouts in the HTML's colours, solutions marked by a line on the left.
+  - With the `exercise` profile (the `_ex` outputs), solutions are removed from the output, not just hidden, so solution-free versions can be published before the solution release.
+  - Rendering an unchanged sheet again gives the same PDF file, byte for byte (no date or ID in it), so git shows only real changes.
 
 ## Files and ownership
 
@@ -123,7 +124,7 @@ The template of a sheet is the example sheet `_quarto/example/example.qmd` with 
 ### Code
 
 - All code comes from notebooks ([design decision](#design-decision-code-lives-in-notebooks)): `{{< embed <notebook>.ipynb#<label> echo=true >}}`. Always `echo=true`; without it only the output is shown.
-- Always in a tabset `::: {.panel-tabset group="language"}` with exactly two tabs, `### R` first, then `### Python`. Every task that asks for code has both tabs; language-specific remarks without the other language go outside a tabset. The group switches all such tabsets together by their tab titles ([What you get](#what-you-get)), so the titles must be exactly `R` and `Python`; other tabsets (e.g. "Quick solution" / "Detailed solution") get no group.
+- Always in a tabset `::: {.panel-tabset group="language"}` with exactly two tabs, `### R` first, then `### Python`. Every task that asks for code has both tabs; language-specific remarks without the other language go outside a tabset. The group switches all such tabsets together by their tab titles ([What you get](#what-you-get)), so the titles must be exactly `R` and `Python`; other tabsets (e.g. "Quick solution" / "Detailed solution") get no group. A tab title below a line of text needs a blank line before it (not below an embed or the opening `:::`); otherwise it is text of that paragraph, and the render stops with an error.
 - Code handed out with a task: labeled cells of the notebooks, in a tabset wrapped in `::: {.indent}`, outside the solution block ([Layout](#layout) explains why). Their output appears in `_ex.pdf` too; if it would give away part of a solution, add `#| output: false` to the cell, and the sheet shows only the code.
 - Two embeds directly after each other fail; put a line of text between them that says what the next cell does.
 - Nothing is executed at render; embeds show the code and output saved in the notebook.
@@ -156,8 +157,8 @@ The template of a sheet is the example sheet `_quarto/example/example.qmd` with 
 
 - Block types: only `::: {.sol}` ([Solutions](#solutions)), `::: {.indent}` ([Code](#code), [Figures](#figures-and-tables)) and `::: {.hint}` ([Hints](#hints)). `.sol` and `.indent` are written at the start of the line and indent themselves by one list level in HTML and PDF. No hand-made `content-visible` / `<details>` wrappers around solutions or hints (only extras inside a solution use `<details>`).
 - Why `.indent`: Quarto pastes the cells of `{{< embed >}}` into the Markdown before Pandoc reads it, without the indentation of the shortcode, so an indented embed ends the subtask's list item and breaks a tabset around it. A figure chunk would stay in the list item, but in the PDF a tall figure inside the list can push a whole exercise to the next page.
-- Implementation: `_quarto/filters.lua` turns the blocks into `<details>` (HTML) and mdframed environments (PDF) and keeps labels, small tables and caption lines with what follows; `_quarto/theme.scss` (flatly's light theme only, system font) and `_quarto/pdf-preamble.tex` hold the CSS (indentation, toolbar, printing) and the LaTeX setup. Their comments explain the details.
-- No raw LaTeX for layout (`\vspace`, `\newpage`, `\hfill`, `\\`, `\noindent`); the HTML drops it. If the PDF needs a page break, use `{{< pagebreak >}}`.
+- Implementation: `_quarto/filters.lua` turns the blocks into `<details>` (HTML) and mdframed environments (PDF) and keeps labels, small tables and caption lines with what follows; `_quarto/theme.scss` (flatly's light theme only, system font) and `_quarto/pdf-preamble.tex` hold the CSS (indentation, frames of solutions and hints, toolbar, printing) and the LaTeX setup. Their comments explain the details.
+- No raw LaTeX for layout (`\vspace`, `\newpage`, `\hfill`, `\\`, `\noindent`); the HTML drops it. If the PDF needs a page break, use `{{< pagebreak >}}` between blocks; inside `.sol` and `.indent` it has no effect in the PDF.
 - Links: `[text](url)`. Data files link to `https://github.com/slds-lmu/<repo>/blob/<branch>/exercises/data/<file>`.
 - Language: English.
 
@@ -168,14 +169,14 @@ The template of a sheet is the example sheet `_quarto/example/example.qmd` with 
 - **Content** of `sol_<sheet>_R.ipynb` and `sol_<sheet>_py.ipynb`:
   - an import cell at the top, labeled `import` (embedded by the libraries hint)
   - per exercise a Markdown cell `## Solution <N>: <Title>`, followed by the cells of the exercise in the order of the sheet: code handed out with a task and solution code
-  - run top to bottom and saved with outputs before the sheet is rendered: `make notebooks` in the chapter folder runs `jupyter nbconvert --to notebook --execute --inplace` on every `sol_` notebook of the chapter. Its config `_quarto/compact_png.py` stores the figures as 256-color PNGs: much smaller notebooks, HTML and PDFs, no visible change. To compact a notebook without running it again, see the comment in that file.
+  - run top to bottom and saved with outputs before the sheet is rendered: `make notebooks` in the chapter folder runs `jupyter nbconvert --to notebook --execute --inplace` on every `sol_` notebook of the chapter. Its config `_quarto/compact_png.py` stores the figures as 256-color PNGs: much smaller notebooks, HTML and PDFs, no visible change. To compact a notebook without running it again, see the comment in that file. A cell that runs longer than 30 minutes stops `make notebooks` with an error instead of letting it wait forever, e.g. for a kernel that asks for input (`quarto.mk` explains the case of torch).
 - **Further notebooks:** a lecture may hand out more notebooks, e.g. I2ML's `ex_` notebooks for students; they are embedded and listed in `notebook-view` like the `sol_` notebooks.
 - **Data:** read from `../data/<file>` (relative to the notebook). R may use built-in data sets of its packages (e.g. mlr3's `tsk("bike_sharing")`). New data sets go into `exercises/data/`.
 - **Randomness:** set a seed in every notebook that draws random numbers. R and Python draw different numbers even with the same seed, so both languages use the same data set and the same settings (sample sizes, grids, hyperparameters), and the solution text must not depend on exact random values. Where it does, store the data in `exercises/data/` and read it in both languages.
 
 ## Outputs and build
 
-- Profiles (`quarto render --profile ...`; no profile files needed): none gives tasks and hints; `solution` adds the solutions and the "Show All Solutions" button.
+- Profiles (`quarto render --profile ...`; no profile files needed): `solution`, the default (also for a plain `quarto render` and VS Code's preview), gives tasks, hints, solutions and the "Show All Solutions" button; `exercise` (used by `make expdf` and `make exhtml`) leaves the solutions out.
 - Committed outputs per sheet:
   - `<sheet>.html` (`make solhtml`): tasks, hints, collapsible solutions, toolbar; for the session on screen
   - `<sheet>_ex.pdf` (`make expdf`): tasks and hints; handout, website before solution release
@@ -185,22 +186,22 @@ The template of a sheet is the example sheet `_quarto/example/example.qmd` with 
   | Target | Where | Does |
   |---|---|---|
   | `make all` | chapter | builds the three outputs of every sheet in the folder and copies the PDFs to `exercises-pdf/`, which the course website links to; stops at the first failed render |
-  | `make <sheet>` | chapter | renders one solution HTML for a quick check and cleans up (a name without `.qmd` file is an error) |
+  | `make <sheet>` | chapter | renders and compacts one solution HTML, the same file as `make solhtml` writes, and cleans up (a name without `.qmd` file is an error) |
   | `make exhtml` | chapter | the exercise-only HTML `<sheet>_ex.html`, for checking (ignored by git) |
   | `make notebooks` | chapter | runs the `sol_` notebooks and saves them with their outputs ([Notebooks](#notebooks)) |
   | `make clean` | chapter | removes temporary files |
   | `make all` | `exercises/` | `make all` in every chapter, one after the other; run chapters one after another in any case, since `clean` deletes the shared `exercises/.quarto` |
   | `make new-sheet chapter=<chapter> sheet=<sheet>` | `exercises/` | creates a sheet ([Writing a new sheet](#writing-a-new-sheet)) |
   | `make deps` | `exercises/` | lists the R packages the sheets need to render (knitr, rmarkdown, the packages of the figure chunks) and installs the missing ones (`_quarto/deps.R`) |
-  | `make check` | `exercises/` | the render check of CI: renders `_ex.pdf`, HTML and `_all.pdf` of every chapter, or of the chapters given as `chapters="<chapter> ..."` (CI: the chapters a pull request touches); fails if a render fails or an `_ex.pdf` contains "Solution" |
+  | `make check` | `exercises/` | the render check of CI: renders `_ex.pdf`, HTML and `_all.pdf` of every chapter, or with `chapters="<changed entries of exercises/>"` (CI: what a pull request changes, plus `latex-math`): every chapter if a shared entry is among them (`_quarto`, `_quarto.yml`, `_lecture.yml`, `_lecture`, `quarto.mk`, `Makefile`, `data`, `latex-math`), else the chapters among them (none for e.g. only legacy folders); fails if a render fails or an `_ex.pdf` contains a "Solution" label |
   | `make update` | `exercises/` | updates the template files ([Adopting the template](#adopting-the-template)) |
 
 - Render with Quarto 1.10 (CI uses 1.10.19), after re-running every notebook that changed ([Notebooks](#notebooks)).
 - `embed-resources` downloads the scripts a page links to and embeds them. If that fails (e.g. an antivirus scanning HTTPS connections), Pandoc keeps the link and the render log says "Could not fetch resource"; the HTML still works but is not fully self-contained.
-- `make solhtml` and `make exhtml` then run `_quarto/compact-html.ts` (with `quarto run`, no extra dependency), which makes every HTML ~540 KB (~40%) smaller without visible change: the theme CSS goes into a `<style>` block instead of a 1.5× larger data URI, and the unused Bootstrap icon font is removed (hence `anchor-sections: false` in `_quarto.yml`). A plain `quarto render` skips this; its HTML is just larger.
+- `make solhtml` and `make exhtml` then run `_quarto/compact-html.ts` (with `quarto run`, no extra dependency), which makes every HTML ~540 KB (~40%) smaller; the only visible change is the missing icon in front of the "Notebooks" entries: the theme CSS goes into a `<style>` block instead of a 1.5× larger data URI, and the unused Bootstrap icon font is removed (hence `anchor-sections: false` in `_quarto.yml`). A plain `quarto render` skips this; its HTML is just larger.
 - HTML must keep all features listed in [What you get](#what-you-get).
-- PDF must print as a handout without manual fixes (no cut-off code, no orphaned headings). Check both PDFs by eye before committing them.
-- Toolchain: Quarto; R with the packages from `make deps`; LaTeX with pdfLaTeX (with TinyTeX, Quarto installs missing packages itself; a minimal TeX Live also needs `mdframed`, `needspace` and `enumitem`); `pdftotext` (poppler) for `make check`; Jupyter with the kernels `ir` and `python3` and Pillow (installed with matplotlib) to re-run the notebooks.
+- PDF must print as a handout without manual fixes (no cut-off code, no orphaned headings). Long lines are broken automatically: code at spaces, output at any character. Check both PDFs by eye before committing them.
+- Toolchain: Quarto; R with the packages from `make deps`; LaTeX with pdfLaTeX (with TinyTeX, Quarto installs missing packages itself; a minimal TeX Live also needs `mdframed`, `needspace`, `enumitem` and `fvextra`; if Quarto reports that TinyTeX is too old to download a package, update it with `quarto update tool tinytex`); `pdftotext` (poppler or Xpdf) for `make check`; Jupyter with the kernels `ir` and `python3` and Pillow (installed with matplotlib) to re-run the notebooks.
 
 ## Checklist before committing
 

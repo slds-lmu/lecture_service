@@ -25,6 +25,9 @@
 --    a solution or hint is kept with the first lines of its content
 --    (needspace, loaded in pdf-preamble.tex).
 --
+--    A line starting with #, ##, ### inside a paragraph (a tab title or
+--    heading without a blank line before it) stops the render.
+--
 -- 2. Page breaks in the PDF (HTML output is not affected): requires free
 --    vertical space (via \needspace, loaded in pdf-preamble.tex) in front of
 --    blocks that must not be separated from what follows them. Headings
@@ -81,6 +84,23 @@ local function collapsible(label, content)
   blocks:extend(content)
   blocks:insert(pandoc.RawBlock("html", "</details>"))
   return blocks
+end
+
+-- A tab title or heading needs a blank line before it. Without one, Pandoc
+-- reads "### Python" as text of the paragraph above (in HTML and PDF) and the
+-- tab is silently missing; stop the render instead. (Not after an embed:
+-- Quarto pastes the cells in as blocks, so a title right below one is fine.)
+-- assert, not error(): Quarto replaces error() by a log line that doesn't stop.
+local function Para(para)
+  local inl = para.content
+  for i = 2, #inl - 1 do
+    if inl[i - 1].t == "SoftBreak" and inl[i].t == "Str" and inl[i].text:match("^#+$")
+        and inl[i + 1].t == "Space" then
+      assert(false, "\n\nA line starting with # inside a paragraph: a heading or tab title needs a"
+        .. " blank line before it (if the # is text, move it away from the start of the line):\n  "
+        .. pandoc.utils.stringify(para) .. "\n")
+    end
+  end
 end
 
 local function Div(div)
@@ -168,6 +188,6 @@ end
 -- the two passes, in this order: Quarto runs the filters of a returned list
 -- one after the other
 return {
-  { Div = Div },
+  { Div = Div, Para = Para, Plain = Para },
   { Table = Table, Blocks = Blocks },
 }

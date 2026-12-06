@@ -18,7 +18,7 @@ help:
 	@echo "  new-sheet  create a sheet and its notebooks from _quarto/example/:"
 	@echo "             make new-sheet chapter=<chapter> sheet=<sheet>"
 	@echo "  deps       install the missing R packages the sheets need to render"
-	@echo "  check      render check as in CI: [chapters=\"<chapter> ...\"], default all chapters"
+	@echo "  check      render check as in CI: [chapters=\"<changed entries of exercises/>\"], default all chapters"
 	@echo "  update     update the shared files from lecture_service: [branch=main]"
 	@echo "See README.md for the rules and details."
 
@@ -44,20 +44,30 @@ new-sheet:
 		-e 's|sol_example_|sol_$(sheet)_|g' _quarto/example/example.qmd > "$(chapter)/$(sheet).qmd"
 	cp _quarto/example/sol_example_R.ipynb "$(chapter)/sol_$(sheet)_R.ipynb"
 	cp _quarto/example/sol_example_py.ipynb "$(chapter)/sol_$(sheet)_py.ipynb"
+	@echo "notebook links (check repo and branch):"; grep 'url:' "$(chapter)/$(sheet).qmd"
 
 deps:
 	Rscript _quarto/deps.R
 
-# Renders the outputs of the given chapters (default: all) and fails if a render fails or an
-# exercise PDF contains "Solution", i.e. solution text outside a ::: {.sol} block.
+# make check [chapters="<entries>"]: the changed top-level entries of exercises/ (CI: those of
+# the pull request, plus latex-math). A shared entry among them checks every chapter; otherwise
+# the chapters among them are checked (none if e.g. only legacy folders changed). Without
+# chapters=, every chapter.
+SHARED := _quarto _quarto.yml _lecture.yml _lecture quarto.mk Makefile data latex-math
+CHECKED = $(if $(strip $(chapters)),$(if $(filter $(SHARED),$(chapters)),$(CHAPTERS),$(filter $(CHAPTERS),$(chapters))),$(CHAPTERS))
+
+# Renders the outputs of these chapters and fails if a render fails or an exercise PDF has a
+# "Solution" label, i.e. a solution block the exercise profile didn't remove. -layout keeps
+# the label on a line of its own (Xpdf's pdftotext, e.g. in Git for Windows, joins lines).
 check:
-	@command -v pdftotext > /dev/null || { echo "make check needs pdftotext (poppler)"; exit 1; }
-	@for dir in $(or $(filter $(CHAPTERS),$(chapters)),$(CHAPTERS)); do \
+	@command -v pdftotext > /dev/null || { echo "make check needs pdftotext (poppler or Xpdf)"; exit 1; }
+	@if [ -z "$(strip $(CHECKED))" ]; then echo "no chapter to check (changed: $(chapters))"; fi
+	@for dir in $(CHECKED); do \
 		echo "== $$dir"; \
 		"$(MAKE)" -C "$$dir" expdf solhtml solpdf clean || exit 1; \
 		for pdf in "$$dir"/*_ex.pdf; do \
-			if pdftotext "$$pdf" - | grep -q "Solution"; then \
-				echo "FAILED: $$pdf contains \"Solution\": solution text outside a ::: {.sol} block?"; exit 1; \
+			if pdftotext -layout "$$pdf" - | grep -qxE '[[:space:]]*Solution[[:space:]]*'; then \
+				echo "FAILED: $$pdf contains a \"Solution\" label: a solution block in the exercise PDF"; exit 1; \
 			fi; \
 		done; \
 	done

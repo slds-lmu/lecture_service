@@ -15,6 +15,7 @@ notebook-view:
 ::: {.panel-tabset group="language"}
 ### R
 {{< embed sol_example_R.ipynb#import echo=true >}}
+
 ### Python
 {{< embed sol_example_py.ipynb#import echo=true >}}
 :::
@@ -45,6 +46,7 @@ b) [Task with a hint. Continuation paragraphs are indented 3 spaces.]
 ::: {.panel-tabset group="language"}
 ### R
 {{< embed sol_example_R.ipynb#data echo=true >}}
+
 ### Python
 {{< embed sol_example_py.ipynb#data echo=true >}}
 :::
@@ -57,6 +59,7 @@ b) [Task with a hint. Continuation paragraphs are indented 3 spaces.]
 ### R
 [What the cell does.]
 {{< embed sol_example_R.ipynb#mean echo=true >}}
+
 ### Python
 [What the cell does.]
 {{< embed sol_example_py.ipynb#mean echo=true >}}

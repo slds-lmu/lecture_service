@@ -3,6 +3,11 @@
 # overwritten by `make update`. Lecture-specific settings (course subtitle,
 # extra CSS or filters) go into _lecture.yml, which is merged in below
 # and wins over this file for single values; lists such as filters are combined.
+# Without --profile (a plain quarto render, VS Code's preview) a sheet is rendered with
+# solutions, as the committed <sheet>.html; the exercise outputs (quarto.mk) pass
+# --profile=exercise, which replaces this default.
+profile:
+  default: solution
 metadata-files:
   - _lecture.yml
 theme: [flatly, _quarto/theme.scss]
@@ -19,6 +24,7 @@ format:
         fig.retina: 1.5  # knitr figures at 1.5x their display size (default 2x): ~40% smaller, same size on the page
   pdf:
     pdf-engine: pdflatex
+    papersize: a4
     # as the HTML printed from the browser (theme.scss, @media print)
     fontsize: 10pt
     geometry: margin=2cm
