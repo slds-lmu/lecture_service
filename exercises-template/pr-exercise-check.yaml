@@ -1,6 +1,7 @@
 # Render check of the Quarto exercise sheets. It belongs to the exercise template
-# (lecture_service: exercises-template/); copy it to .github/workflows/ of the lecture and
-# only change it in the template.
+# (lecture_service: exercises-template/); `make update` in exercises/ (update-exercises.sh)
+# installs it as .github/workflows/pr-exercise-check.yaml of the lecture. Only change it in
+# the template.
 # - renders exercise PDF, solution HTML and solution PDF of the chapters a pull request touches;
 #   all chapters if it touches a shared file (SHARED in exercises/Makefile: _quarto/, _quarto.yml,
 #   quarto.mk, data/, latex-math/, ...) or when started by hand; none if it touches only legacy

@@ -8,7 +8,7 @@
 
 SHEETS := $(wildcard *.qmd)
 # not the sol_*.out.ipynb that an interrupted render leaves behind (clean deletes them)
-NOTEBOOKS := $(filter-out %.out.ipynb,$(wildcard sol_*.ipynb))
+NOTEBOOKS := $(sort $(filter-out %.out.ipynb,$(wildcard sol_*.ipynb)))
 JUPYTER ?= jupyter
 
 # the committed outputs: <sheet>.html, <sheet>_ex.pdf, <sheet>_all.pdf

@@ -37,14 +37,14 @@ new-sheet:
 	@for file in $(sheet).qmd sol_$(sheet)_R.ipynb sol_$(sheet)_py.ipynb; do \
 		if [ -e "$(chapter)/$$file" ]; then echo "$(chapter)/$$file exists already, nothing was created"; exit 1; fi; \
 	done
-	mkdir -p "$(chapter)"
-	[ -e "$(chapter)/Makefile" ] || echo "include ../quarto.mk" > "$(chapter)/Makefile"
+	@mkdir -p "$(chapter)"
+	@[ -e "$(chapter)/Makefile" ] || echo "include ../quarto.mk" > "$(chapter)/Makefile"
 	@grep -q 'quarto\.mk' "$(chapter)/Makefile" || echo "warning: $(chapter)/Makefile doesn't include ../quarto.mk, so make can't build the sheet there"
-	sed -e 's|lecture_example/blob/main/exercises/example/|$(REPO)/blob/$(BRANCH)/exercises/$(chapter)/|' \
+	@sed -e 's|lecture_example/blob/main/exercises/example/|$(REPO)/blob/$(BRANCH)/exercises/$(chapter)/|' \
 		-e 's|sol_example_|sol_$(sheet)_|g' _quarto/example/example.qmd > "$(chapter)/$(sheet).qmd"
-	cp _quarto/example/sol_example_R.ipynb "$(chapter)/sol_$(sheet)_R.ipynb"
-	cp _quarto/example/sol_example_py.ipynb "$(chapter)/sol_$(sheet)_py.ipynb"
-	@echo "notebook links (check repo and branch):"; grep 'url:' "$(chapter)/$(sheet).qmd"
+	@cp _quarto/example/sol_example_R.ipynb "$(chapter)/sol_$(sheet)_R.ipynb"
+	@cp _quarto/example/sol_example_py.ipynb "$(chapter)/sol_$(sheet)_py.ipynb"
+	@echo "created $(chapter)/$(sheet).qmd, sol_$(sheet)_R.ipynb, sol_$(sheet)_py.ipynb; notebook links (check repo and branch):"; grep 'url:' "$(chapter)/$(sheet).qmd"
 
 deps:
 	Rscript _quarto/deps.R
@@ -61,11 +61,12 @@ CHECKED = $(if $(strip $(chapters)),$(if $(filter $(SHARED),$(chapters)),$(CHAPT
 # the label on a line of its own (Xpdf's pdftotext, e.g. in Git for Windows, joins lines).
 check:
 	@command -v pdftotext > /dev/null || { echo "make check needs pdftotext (poppler or Xpdf)"; exit 1; }
-	@if [ -z "$(strip $(CHECKED))" ]; then echo "no chapter to check (changed: $(chapters))"; fi
+	@if [ -z "$(strip $(CHAPTERS))" ]; then echo "no chapter with Quarto sheets yet (folder whose Makefile includes quarto.mk): nothing checked"; \
+	elif [ -z "$(strip $(CHECKED))" ]; then echo "no chapter to check (changed: $(chapters))"; fi
 	@for dir in $(CHECKED); do \
 		echo "== $$dir"; \
-		"$(MAKE)" -C "$$dir" expdf solhtml solpdf clean || exit 1; \
-		for pdf in "$$dir"/*_ex.pdf; do \
+		"$(MAKE)" -C "$$dir" expdf solhtml solpdf clean || { "$(MAKE)" -C "$$dir" clean; exit 1; }; \
+		for sheet in "$$dir"/*.qmd; do pdf="$${sheet%.qmd}_ex.pdf"; \
 			if pdftotext -layout "$$pdf" - | grep -qxE '[[:space:]]*Solution[[:space:]]*'; then \
 				echo "FAILED: $$pdf contains a \"Solution\" label: a solution block in the exercise PDF"; exit 1; \
 			fi; \
