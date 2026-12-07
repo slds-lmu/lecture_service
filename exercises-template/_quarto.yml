@@ -17,6 +17,8 @@ format:
     embed-resources: true
     format-links: false
     anchor-sections: false  # its link icon on headings needs the icon font, which _quarto/compact-html.ts removes
+    # toolbar (Show All Solutions, Print…); its script moves it below the title
+    include-after-body: _quarto/toolbar.html
     # HTML only: as a global knitr option it would also reach the PDF, where knitr
     # then sizes the figures by their 300 dpi (a 5in figure becomes 15.6in wide)
     knitr:
@@ -29,8 +31,9 @@ format:
     fontsize: 10pt
     geometry: margin=2cm
     colorlinks: false
+    # a list, so that a lecture's include-in-header (_lecture.yml, also a list) is added
     include-in-header:
-      file: _quarto/pdf-preamble.tex
+      - _quarto/pdf-preamble.tex
 filters:
   - _quarto/filters.lua
 notebook-links: global

@@ -120,17 +120,8 @@ html {
     }
 }
 
-/* Buttons and print options only for what the sheet has: solutions (only with
-   the solution profile), hints, R/Python tabsets (not on pen-and-paper sheets) */
-body:not(:has(.sol)) #toggle-solutions-btn,
-body:not(:has(.sol)) #print-options [data-part="solutions"],
-body:not(:has(.hint)) #print-options [data-part="hints"],
-body:not(:has(.panel-tabset[data-group="language"])) #print-options [data-part="language"] {
-    display: none;
-}
-
 /* Printing: only the sheet, without toolbar and sidebars. What it contains is
-   chosen under "Print…" (header.qmd), which sets the print-* classes on <body>;
+   chosen under "Print…" (toolbar.html), which sets the print-* classes on <body>;
    without them (no JavaScript), it is what is visible on screen. */
 @media print {
     body.print-no-hints .hint,
@@ -138,40 +129,82 @@ body:not(:has(.panel-tabset[data-group="language"])) #print-options [data-part="
         display: none !important;
     }
 
+    /* collapsed callouts (collapse="true") are printed expanded, as in the PDF */
+    .callout .callout-collapse {
+        display: block !important;
+        height: auto !important;
+    }
+
+    /* a paragraph ending with ":" (class keep-next, filters.lua) stays with
+       what follows */
+    .keep-next {
+        break-after: avoid;
+
+        /* Quarto puts an empty margin container in front of a tabset */
+        + *,
+        + .tabset-margin-container + * {
+            break-before: avoid;
+        }
+    }
+
+    .tabset-margin-container:empty {
+        display: none;
+    }
+
     /* printed hints and solutions are expanded: their labels without the
-       disclosure triangle, as in the PDF */
+       disclosure triangle, as in the PDF, and kept with the start of their
+       content (a code block that doesn't fit moves to the next page, see pre
+       below) */
     body.print-options summary {
         list-style: none;
 
         &::-webkit-details-marker {
             display: none;
         }
+
+        + * {
+            break-before: avoid;
+        }
     }
 
-    /* R/Python tabsets (panes marked with data-lang by header.qmd): the checked
-       languages one after the other, without the tab bar; labeled with their
-       language if both are printed */
+    /* Tabsets (panes marked with their tab title, data-tab, by toolbar.html): every
+       pane one after the other, without the tab bar and labeled with its title, as
+       in the PDF; the R and Python panes only if checked, and without label if only
+       one language is printed. The hiding rules come after the showing rule, which
+       has the same specificity. */
     body.print-options {
-        .panel-tabset[data-group="language"] > .nav-tabs {
+        .panel-tabset > .nav-tabs {
             display: none !important;
         }
 
-        .tab-pane[data-lang] {
+        .panel-tabset > .tab-content > .tab-pane {
             display: block !important;
             opacity: 1 !important;
         }
 
-        &.print-no-r .tab-pane[data-lang="R"],
-        &.print-no-python .tab-pane[data-lang="Python"],
-        &.print-no-r.print-no-python .panel-tabset[data-group="language"] {
-            display: none !important;
-        }
-
-        &:not(.print-no-r):not(.print-no-python) .tab-pane[data-lang]::before {
-            content: attr(data-lang);
+        .tab-pane[data-tab]::before {
+            content: attr(data-tab);
             display: block;
             font-weight: bold;
             margin-bottom: 0.5em;
+        }
+
+        /* the label stays with the start of its pane (a code block that doesn't
+           fit on the page moves to the next one, see pre below) */
+        .tab-pane[data-tab] > :first-child {
+            break-before: avoid;
+        }
+
+        &.print-no-r .panel-tabset > .tab-content > .tab-pane[data-tab="R"],
+        &.print-no-python .panel-tabset > .tab-content > .tab-pane[data-tab="Python"],
+        &.print-no-r.print-no-python .panel-tabset:has(> .tab-content > .tab-pane[data-tab="R"]) {
+            display: none !important;
+        }
+
+        &.print-no-r, &.print-no-python {
+            .tab-pane:is([data-tab="R"], [data-tab="Python"])::before {
+                content: none;
+            }
         }
     }
 
