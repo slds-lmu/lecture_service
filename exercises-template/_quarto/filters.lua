@@ -149,11 +149,57 @@ local function needspace(lines)
   return pandoc.RawBlock("tex", "\\Needspace{" .. lines .. "\\baselineskip}")
 end
 
+-- Column widths: a pipe table with a line longer than 72 characters gets
+-- relative widths from the dashes of its separator line (usually all equal),
+-- and math in a cell can't wrap, so it runs into the next column. A table
+-- whose cells fit side by side (estimated at most 100 characters per row) gets
+-- natural column widths instead, as Pandoc gives shorter tables.
+local function visible_length(inlines)
+  local n = 0
+  for _, inl in ipairs(inlines) do
+    if inl.t == "Math" then
+      n = n + #inl.text:gsub("\\%a+", "x"):gsub("[{}%^_ ]", "")
+    else
+      n = n + #pandoc.utils.stringify(inl)
+    end
+  end
+  return n
+end
+
+local function natural_widths(t)
+  local widest = {}
+  local function scan(rows)
+    for _, row in ipairs(rows) do
+      for j, cell in ipairs(row.cells) do
+        local len = 0
+        for _, blk in ipairs(cell.contents) do
+          len = len + visible_length(blk.content or {})
+        end
+        widest[j] = math.max(widest[j] or 0, len)
+      end
+    end
+  end
+  scan(t.head.rows)
+  for _, body in ipairs(t.bodies) do
+    scan(body.body)
+  end
+  local total = 0
+  for _, w in pairs(widest) do
+    total = total + w + 3
+  end
+  if total <= 100 then
+    for j, spec in ipairs(t.colspecs) do
+      t.colspecs[j] = { spec[1], nil }
+    end
+  end
+end
+
 -- Pandoc writes pipe tables as longtable, which breaks between any two
 -- rows; require enough space for the whole table so small tables (the
 -- typical hand-computation tables of the sheets) stay on one page.
 local function Table(t)
   if FORMAT:match 'latex' then
+    natural_widths(t)
     local nrows = 0
     for _, body in ipairs(t.bodies) do
       nrows = nrows + #body.body
@@ -161,6 +207,7 @@ local function Table(t)
     if nrows <= 10 then
       return { needspace(nrows + 5), t }
     end
+    return t
   end
 end
 
@@ -203,6 +250,14 @@ local function display_inlines(block)
   return nil
 end
 
+-- a paragraph that already ends with display math: a second formula stays its
+-- own display (merged, the two would be set without space between them)
+local function ends_with_display(para)
+  local last = para.content[#para.content]
+  return last ~= nil and ((last.t == "Math" and last.mathtype == "DisplayMath")
+    or (last.t == "RawInline" and is_tex(last.format) and is_display_env(last.text)))
+end
+
 -- A short caption-like line directly above a code chunk ("Inspect",
 -- "Get data", "Train and evaluate", ...) belongs to that chunk: request
 -- the space in front of the label, not just in front of the code block
@@ -230,6 +285,33 @@ local function take_needspace(block)
   return nil
 end
 
+-- rough number of lines of a list item (~95 characters per line, a display
+-- formula 3 lines, a hint its own request); the item's own request (a hint's,
+-- at its start) is removed: the caller requests the lines in front of the list
+local function item_lines(item)
+  local n = 0
+  for k, blk in ipairs(item) do
+    local own = blk.t == "RawBlock" and blk.text:match("^\\Needspace{(%d+)\\baselineskip}")
+    if own and k == 1 then
+      item:remove(1)
+      return item_lines(item)
+    elseif blk.t == "Para" or blk.t == "Plain" then
+      local displays = 0
+      for _, inl in ipairs(blk.content) do
+        if inl.t == "Math" and inl.mathtype == "DisplayMath" then
+          displays = displays + 1
+        end
+      end
+      n = n + math.ceil(#pandoc.utils.stringify(blk) / 95) + 3 * displays + 1
+    elseif blk.t == "Div" then
+      n = n + (take_needspace(blk) or 6)
+    elseif blk.t ~= "RawBlock" then
+      n = n + 3
+    end
+  end
+  return n
+end
+
 local function is_list(block)
   return block.t == "OrderedList" or block.t == "BulletList"
 end
@@ -253,18 +335,34 @@ end
 -- Paragraphs kept with the block after them: the space for both is requested
 -- in front of the paragraph, and no page break comes after it.
 -- - any paragraph followed by a hint (the subtask's text and its hint)
+-- - any paragraph followed by a small table ("..., such that" and the table)
 -- - a paragraph that leads into what follows ("Prepare the data as follows:",
 --   ending with ":"): with whatever follows
 -- - a short caption-like line ("Get data"): with code or a tabset of embeds
+-- - a short paragraph starting with a bold label ("**Case 1:** $y = +1$"):
+--   with whatever follows
+-- Not before display math: Blocks appends it to the paragraph, which keeps
+-- both together (a request and \nopagebreak in between would stop that).
 -- Returns the lines to request, or nil. A block that brings its own request
 -- (a hint, a table) gives it up for a larger one in front of the paragraph;
 -- a request that stands before the next block is skipped (second value).
-local function kept_with_next(b, nxt)
+-- nxt and after: the two blocks after the paragraph.
+local function kept_with_next(b, nxt, after)
   if not (b.t == "Para" or b.t == "Plain") or not nxt then
+    return nil
+  end
+  if display_inlines(nxt) then
     return nil
   end
   if nxt.t == "Div" and nxt.classes:includes("hint") then
     return (take_needspace(nxt) or 6) + 3
+  end
+  -- the request of a small table (Table) stands right before it; not that of
+  -- a solution frame (Div), which has the same form
+  local table_lines = nxt.t == "RawBlock" and after and after.t == "Table"
+    and nxt.text:match("^\\Needspace{(%d+)\\baselineskip}")
+  if table_lines then
+    return tonumber(table_lines) + 3, true
   end
   local text = pandoc.utils.stringify(b)
   local leadin = text:match(":%s*$") ~= nil
@@ -272,10 +370,13 @@ local function kept_with_next(b, nxt)
   if not (leadin or caption) then
     return nil
   end
+  local runin = caption and b.content[1] ~= nil and b.content[1].t == "Strong"
   if is_code_like(nxt) then
     return 8
   elseif nxt.t == "Div" then  -- e.g. a tabset: its tab title requests 14 lines
     return 17
+  elseif runin and not leadin then
+    return 6
   elseif not leadin then
     return nil
   elseif nxt.t == "RawBlock" then
@@ -307,19 +408,44 @@ local function keep_next_html(blocks)
   return changed and blocks or nil
 end
 
--- Inserts a space request; right after a kept paragraph (needspace, para,
--- \nopagebreak) the request of that paragraph grows instead: a request
--- between them would offer a page break there (two lead-ins in a row).
--- At most 30 lines, i.e. well below a page.
+-- Inserts a space request, or makes an earlier one cover it where a request
+-- here would offer a page break between things that belong together. At most
+-- 30 lines, i.e. well below a page.
 local function request(out, lines)
   local n = #out
-  local held = n >= 3 and out[n].t == "RawBlock" and out[n].text:match("^\\nopagebreak")
-    and out[n - 2].t == "RawBlock" and out[n - 2].text:match("^\\Needspace{(%d+)\\baselineskip}")
-  if held then
-    out[n - 2] = needspace(math.min(tonumber(held) + lines, 30))
-  else
-    out:insert(needspace(lines))
+  local function held(k)  -- the lines of the request at out[k], or nil
+    local s = out[k] and out[k].t == "RawBlock" and out[k].text:match("^\\Needspace{(%d+)\\baselineskip}")
+    return s and tonumber(s)
   end
+  local function is_raw(k, pattern)
+    return out[k] and out[k].t == "RawBlock" and out[k].text:match(pattern)
+  end
+  -- right after a kept paragraph (request, paragraph, \nopagebreak): two
+  -- lead-ins in a row; the paragraph's request grows
+  if n >= 3 and is_raw(n, "^\\nopagebreak") and held(n - 2) then
+    out[n - 2] = needspace(math.min(held(n - 2) + lines, 30))
+    return
+  end
+  -- right after a label (request, label\nopagebreak), i.e. a hint that opens
+  -- with a kept paragraph: the label's request covers the label (2 lines) and
+  -- this request; not the sum, the label's request already counts the first
+  -- lines of its content
+  if n >= 2 and is_raw(n, "\\nopagebreak$") and held(n - 1) then
+    out[n - 1] = needspace(math.min(math.max(held(n - 1), lines + 2), 30))
+    return
+  end
+  -- right after an exercise heading and the callouts that open the exercise
+  -- (request, heading, callouts): the heading's request grows, so heading and
+  -- learning goals don't stay alone at the bottom of a page
+  local k = n
+  while k > 0 and out[k].t == "Div" do
+    k = k - 1
+  end
+  if k >= 2 and out[k].t == "Header" and out[k].level == 2 and held(k - 1) then
+    out[k - 1] = needspace(math.min(held(k - 1) + lines, 30))
+    return
+  end
+  out:insert(needspace(lines))
 end
 
 local function Blocks(blocks)
@@ -336,20 +462,32 @@ local function Blocks(blocks)
     end
     local display = display_inlines(b)
     local prev = out[#out]
-    if display and prev and prev.t == "Para" then
+    if display and prev and prev.t == "Para" and not ends_with_display(prev) then
       prev.content:insert(pandoc.SoftBreak())
       prev.content:extend(display)
       goto continue
     end
+    -- \@afterheading below, as after a heading: no page break before what
+    -- follows, and the flag is reset when the next paragraph starts
+    -- (\@nobreaktrue alone stayed set and removed the space above a later
+    -- solution frame)
     if leads_on(b, next_significant(blocks, i + 1)) then
       -- room for the last lines of the list and the start of what follows (a
       -- request there, e.g. of a table in the .indent block, moves here)
       local nxt = next_significant(blocks, i + 1)
       local after = nxt.t == "RawBlock" and blocks[i + 2] or nxt
-      request(out, (take_needspace(after) or 7) + 3)
+      local first = after.t == "Div" and after.content[1]
+      if first and first.t == "Div" then
+        -- the .indent block starts with a tabset (a Quarto custom node, here a
+        -- Div without classes): its tab title requests 14 lines
+        -- (pdf-preamble.tex), plus the lines of the subtask itself
+        request(out, math.min(14 + item_lines(b.content[#b.content]), 30))
+      else
+        request(out, (take_needspace(after) or 7) + 3)
+      end
       out:insert(pandoc.RawBlock("tex", "\\begingroup\\csname @endparpenalty\\endcsname=10000\\relax"))
       out:insert(b)
-      out:insert(pandoc.RawBlock("tex", "\\endgroup\\csname @nobreaktrue\\endcsname"))
+      out:insert(pandoc.RawBlock("tex", "\\endgroup\\csname @afterheading\\endcsname"))
       goto continue
     end
     if b.t == "Header" and b.level == 2 then
@@ -362,12 +500,12 @@ local function Blocks(blocks)
       end
       out:insert(needspace(5 * (1 + math.max(n, 1))))
     elseif b.t == "Para" or b.t == "Plain" then
-      local lines, replaces = kept_with_next(b, blocks[i + 1])
+      local lines, replaces = kept_with_next(b, blocks[i + 1], blocks[i + 2])
       if lines then
         skip[i + 1] = replaces
         request(out, lines)
         out:insert(b)
-        out:insert(pandoc.RawBlock("tex", "\\nopagebreak\\csname @nobreaktrue\\endcsname"))
+        out:insert(pandoc.RawBlock("tex", "\\nopagebreak\\csname @afterheading\\endcsname"))
         goto continue
       end
     end

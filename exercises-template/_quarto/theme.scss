@@ -70,6 +70,11 @@ ol[type="a"] > li::marker {
     content: counter(list-item, lower-alpha) ") ";
 }
 
+/* Sub-items (i), (ii), ... as in the PDF (the HTML would show i., ii., ...) */
+ol[type="i"] > li::marker {
+    content: "(" counter(list-item, lower-roman) ") ";
+}
+
 /* Toolbar (header.qmd): one line of buttons, stays at the top while scrolling;
    a link to a heading (table of contents) scrolls it below the toolbar (~55px
    high), not under it. The buttons wrap only if they don't fit (a long
@@ -149,6 +154,35 @@ html {
 
     .tabset-margin-container:empty {
         display: none;
+    }
+
+    /* an exercise heading and the callouts that open it (learning goals, ...)
+       stay together and with the start of the exercise text */
+    section.level2 > h2 + .callout,
+    section.level2 > h2 + .callout + .callout {
+        break-inside: avoid;
+        break-after: avoid;
+    }
+
+    section.level2 > h2 + .callout + :not(.callout),
+    section.level2 > h2 + .callout + .callout + :not(.callout) {
+        break-before: avoid;
+    }
+
+    /* a paragraph holding only display math stays with the paragraph before it
+       (in the PDF, filters.lua appends the formula to that paragraph) */
+    p:has(+ p > .math.display:only-child) {
+        break-after: avoid;
+    }
+
+    p + p:has(> .math.display:only-child) {
+        break-before: avoid;
+    }
+
+    /* figures side by side (layout-ncol) stay side by side: Quarto stacks them
+       below 768px, and a printed page is narrower */
+    .quarto-layout-row {
+        flex-direction: row !important;
     }
 
     /* printed hints and solutions are expanded: their labels without the
@@ -252,6 +286,15 @@ html {
 
     pre, blockquote, .cell-output {
         page-break-inside: avoid;
+    }
+
+    /* long code lines wrap, as in the PDF, instead of being cut off at the
+       right edge with a scroll bar printed (Quarto: white-space: pre,
+       overflow: auto) */
+    div.sourceCode, pre, pre.sourceCode, pre code, pre > code.sourceCode > span {
+        white-space: pre-wrap !important;
+        overflow: visible !important;
+        overflow-wrap: anywhere;
     }
 
     /* solutions marked by a line on the left, as in the PDF */

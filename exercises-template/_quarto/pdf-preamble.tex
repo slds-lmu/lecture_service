@@ -45,6 +45,10 @@
 \newcommand{\sheetframenoneedspace}{\renewcommand{\Needspace}{\@ifstar{\@gobble}{\@gobble}}}
 \makeatother
 \AtBeginEnvironment{solution-block}{\sheetframenoneedspace}
+% A solution frame always gets its space above: a "no break" flag still set from
+% a kept paragraph (filters.lua) or a tab title, with no paragraph started since
+% (e.g. a subtask that ends with code), would remove it.
+\BeforeBeginEnvironment{solution-block}{\par\csname @nobreakfalse\endcsname}
 % Keep the tab titles of tabsets (R/Python, ...) with the first lines of their
 % content: Quarto turns panel-tabsets into subsubsections after the Lua
 % filters have run, so they can only be caught here (exercise headings are
@@ -104,7 +108,7 @@
 \DeclareUnicodeCharacter{207B}{\ensuremath{^-}}
 \DeclareUnicodeCharacter{00B1}{\ensuremath{\pm}}
 \DeclareUnicodeCharacter{00D7}{\ensuremath{\times}}
-\DeclareUnicodeCharacter{2211}{\ensuremath{\Sigma}}
+\DeclareUnicodeCharacter{2211}{\ensuremath{\sum}}
 \DeclareUnicodeCharacter{221A}{\ensuremath{\surd}}
 \DeclareUnicodeCharacter{221E}{\ensuremath{\infty}}
 \DeclareUnicodeCharacter{2208}{\ensuremath{\in}}
@@ -124,7 +128,10 @@
 % at spaces, code outputs (verbatim) at any character, since outputs often have
 % no spaces to break at. listparameters keeps the space around an output as it
 % is with LaTeX's own verbatim: without it, fancyvrb's Verbatim puts the output
-% one \parskip closer to the code above and to the text below.
+% one \parskip closer to the code above and to the text below. breakautoindent=false:
+% a continued output line starts at the margin; by default it is indented like the
+% line, and an output indented wider than the page (e.g. sklearn's nested reprs) ran
+% off the page, giving blank pages and invisible lines.
 % The grey background of code is drawn line by line by fvextra (bgcolor) instead of
 % Pandoc's Shaded box (framed's snugshade): that box can't break inside the frame of
 % solution-block, and a code block longer than a page lost its last lines there.
@@ -132,7 +139,7 @@
 \AtBeginDocument{%
   \ifdefined\Shaded\renewenvironment{Shaded}{}{}\fi
   \DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\},fontsize=\small,breaklines,bgcolor=shadecolor}%
-  \RecustomVerbatimEnvironment{verbatim}{Verbatim}{breaklines,breakanywhere,%
+  \RecustomVerbatimEnvironment{verbatim}{Verbatim}{breaklines,breakanywhere,breakautoindent=false,%
     listparameters=\addtolength{\topsep}{\parskip}}}
 % (a footnote in a solution is set at the end of the frame: mdframed can't put
 % it at the bottom of the page)
