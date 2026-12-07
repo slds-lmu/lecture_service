@@ -19,6 +19,15 @@ format:
     anchor-sections: false  # its link icon on headings needs the icon font, which _quarto/compact-html.ts removes
     # toolbar (Show All Solutions, Print…); its script moves it below the title
     include-after-body: _quarto/toolbar.html
+    # MathJax with a fixed version: without a url, Quarto picks one itself (v3
+    # with embed-resources), and a Quarto upgrade could change it for every
+    # lecture at once. Its options (line breaking) are in _quarto/mathjax.html.
+    html-math-method:
+      method: mathjax
+      url: "https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-chtml.js"
+    # a list, so that a lecture's include-in-header (_lecture.yml) is added
+    include-in-header:
+      - _quarto/mathjax.html
     # HTML only: as a global knitr option it would also reach the PDF, where knitr
     # then sizes the figures by their 300 dpi (a 5in figure becomes 15.6in wide)
     knitr:

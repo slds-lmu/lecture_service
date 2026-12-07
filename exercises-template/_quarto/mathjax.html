@@ -1,0 +1,76 @@
+<script>
+// Options of MathJax 4 (its version is set in _quarto.yml, html-math-method).
+// MathJax reads them when it loads, so this runs before it (include-in-header);
+// the check keeps a MathJax that is already loaded.
+if (!(window.MathJax && window.MathJax.version)) {
+  window.MathJax = {
+    output: {
+      // A displayed formula wider than the text column breaks across lines
+      // instead of running into the margin with the table of contents. Not on
+      // a phone: its column is too narrow, a formula would be broken inside
+      // its fractions and still not fit; it scrolls sideways there instead.
+      displayOverflow: window.matchMedia("(max-width: 600px)").matches ? "scroll" : "linebreak",
+      // at 95% of the column: MathJax's estimate of a formula's width can be
+      // a few pixels short (\text{}, large brackets), which would add a
+      // scroll bar for a few pixels
+      linebreaks: { width: "95%" }
+    },
+    startup: {
+      ready() {
+        MathJax.startup.defaultReady();
+        // Quarto typesets the math of hover popups (cross-references,
+        // footnotes) with MathJax.typeset(), which fails in MathJax 4 when
+        // font data still has to be loaded; the asynchronous call waits for it
+        const typesetPromise = MathJax.typesetPromise;
+        MathJax.typeset = (elements) => { typesetPromise(elements); };
+      }
+    }
+  };
+}
+
+// Line breaks are computed for the width of the column at typesetting time.
+// Some browsers (Firefox and Safari before 2025) don't lay out the content of
+// a closed solution, so its formulas get no line breaks, and the window can
+// become narrower. A formula wider than its column is therefore typeset again
+// when its solution or hint opens and when the window width changes.
+function refitMath(root) {
+  const mj = window.MathJax;
+  if (!(mj && mj.startup && mj.startup.document && mj.typesetPromise)
+      || mj.config.output.displayOverflow !== "linebreak") {
+    return;
+  }
+  const doc = mj.startup.document;
+  const wide = doc.getMathItemsWithin(root).filter((item) => {
+    const c = item.typesetRoot;
+    return item.display && c && c.isConnected && c.clientWidth > 0 && c.scrollWidth > c.clientWidth + 1;
+  });
+  if (wide.length === 0) {
+    return;
+  }
+  const parents = wide.map((item) => item.typesetRoot.parentNode);
+  wide.forEach((item) => {
+    item.removeFromDocument(true);  // back to the TeX source
+    doc.math.remove(item);
+  });
+  mj.typesetPromise(parents);
+}
+
+// toggle doesn't bubble: caught on its way down
+document.addEventListener("toggle", (event) => {
+  if (event.target.open) {
+    refitMath(event.target);
+  }
+}, true);
+
+let refitWidth = window.innerWidth;
+let refitTimer;
+window.addEventListener("resize", () => {
+  clearTimeout(refitTimer);
+  refitTimer = setTimeout(() => {
+    if (window.innerWidth !== refitWidth) {
+      refitWidth = window.innerWidth;
+      refitMath(document.body);
+    }
+  }, 300);
+});
+</script>

@@ -34,6 +34,10 @@
 --    exercise headings. The tab titles of flattened panel-tabsets are handled
 --    in pdf-preamble.tex via a LaTeX cmd hook, because Quarto generates them
 --    only after the Lua filters have run.
+--
+-- 3. Tags with text in displayed formulas, HTML only (in the second pass):
+--    a number over the relation of their row, the text in a note below the
+--    formula (see untag below).
 
 local function latex_env(div, env)
   return {
@@ -408,6 +412,206 @@ local function keep_next_html(blocks)
   return changed and blocks or nil
 end
 
+-- 3. Tags with text in displayed formulas (HTML only)
+--
+-- A derivation often names the reason for a step in a tag:
+--   &= ... \tag{normalized weights}
+-- LaTeX puts the tag at the right margin, or on a line of its own if it
+-- doesn't fit. MathJax can't move it: to keep the formula centred it reserves
+-- the tag's width on both sides, so a formula with a long tag moves to the
+-- right and runs into the margin with the table of contents. In the HTML such
+-- a tag therefore becomes a number over the relation of its row, and its text
+-- a note below the formula, nothing is lost:
+--   w \overset{(1)}{=} ...
+--   (1) normalized weights
+-- Equation numbers (short tags such as \tag{1}, \tag{*}) stay, and the PDF
+-- keeps all tags.
+
+local relation_cmds = {
+  le = true, leq = true, ge = true, geq = true, ne = true, neq = true, leqslant = true,
+  geqslant = true, approx = true, equiv = true, sim = true, simeq = true, cong = true,
+  propto = true, coloneqq = true, iff = true, implies = true, impliedby = true,
+  Leftrightarrow = true, Rightarrow = true, Leftarrow = true, Longleftrightarrow = true,
+  Longrightarrow = true, Longleftarrow = true,
+}
+
+-- the tokens of text[i0..i1] outside braces and nested environments: row
+-- ends (\\), column marks (&), relations (=, <, >, \leq, ...) and \tag
+local function tex_tokens(text, i0, i1)
+  local tokens = {}
+  local depth, envs = 0, 0
+  local i = i0
+  while i <= i1 do
+    local c = text:sub(i, i)
+    local top = depth == 0 and envs == 0
+    if c == "\\" then
+      local name = text:match("^%a+", i + 1)
+      if name then
+        if name == "begin" then
+          envs = envs + 1
+        elseif name == "end" then
+          envs = envs - 1
+        elseif top and (name == "tag" or relation_cmds[name]) then
+          tokens[#tokens + 1] = { kind = name == "tag" and "tag" or "rel", from = i, to = i + #name }
+        end
+        i = i + 1 + #name
+      else
+        if top and text:sub(i + 1, i + 1) == "\\" then
+          tokens[#tokens + 1] = { kind = "row", from = i, to = i + 1 }
+        end
+        i = i + 2  -- \\, \{, \}, \, ...
+      end
+    else
+      if c == "{" then
+        depth = depth + 1
+      elseif c == "}" then
+        depth = depth - 1
+      elseif top and c == "&" then
+        tokens[#tokens + 1] = { kind = "amp", from = i, to = i }
+      elseif top and c:match("[=<>]") then
+        tokens[#tokens + 1] = { kind = "rel", from = i, to = i }
+      end
+      i = i + 1
+    end
+  end
+  return tokens
+end
+
+-- position of the } that closes the group opened at i
+local function group_end(text, i)
+  local depth = 0
+  while i <= #text do
+    local c = text:sub(i, i)
+    if c == "\\" then
+      i = i + 1
+    elseif c == "{" then
+      depth = depth + 1
+    elseif c == "}" then
+      depth = depth - 1
+      if depth == 0 then
+        return i
+      end
+    end
+    i = i + 1
+  end
+  return nil
+end
+
+-- an equation number (\tag{1}, \tag{2a}, \tag{*}, \tag{$\star$}), which
+-- stays a tag; any other tag (a reason, a condition, a formula) is rewritten
+local function is_number_tag(content)
+  local s = content:gsub("%s", "")
+  return #s <= 4 or s:match("^%$\\%a+%$$") ~= nil
+end
+
+-- The formula (TeX source) with its text tags replaced by numbers, counting
+-- on from `count`, and the tag texts; nil if it has no text tag.
+local function untag(tex, count)
+  if not tex:find("\\tag", 1, true) then
+    return nil
+  end
+  -- inside an environment (align*, ...) its rows; otherwise one row
+  local i0, i1 = 1, #tex
+  local body = tex:match("^%s*\\begin{%a+%*?}()")
+  if body then
+    i0 = body
+    i1 = (tex:match("()\\end{%a+%*?}%s*$") or #tex + 1) - 1
+  end
+  local tokens = tex_tokens(tex, i0, i1)
+  local edits, notes = {}, {}
+  local row = 1  -- index of the first token of the current row
+  for t, token in ipairs(tokens) do
+    if token.kind == "row" then
+      row = t + 1
+    elseif token.kind == "tag" then
+      local open = tex:match("^%*?%s*(){", token.to + 1)
+      local close = open and group_end(tex, open)
+      local content = close and tex:sub(open + 1, close - 1)
+      if content and not is_number_tag(content) then
+        notes[#notes + 1] = content
+        local mark = "(" .. (count + #notes) .. ")"
+        -- the relation right after the row's first &, else its first relation
+        local rel
+        for r = row, t - 1 do
+          if tokens[r].kind == "amp" then
+            local nxt = tokens[r + 1]
+            if nxt.kind == "rel" and tex:sub(tokens[r].to + 1, nxt.from - 1):match("^%s*$") then
+              rel = nxt
+            end
+            break
+          end
+        end
+        for r = row, t - 1 do
+          if rel then
+            break
+          end
+          if tokens[r].kind == "rel" then
+            rel = tokens[r]
+          end
+        end
+        if rel then
+          edits[#edits + 1] = { from = rel.from, to = rel.to,
+            text = "\\overset{" .. mark .. "}{" .. tex:sub(rel.from, rel.to) .. "}" }
+          edits[#edits + 1] = { from = token.from, to = close, text = "" }
+        else  -- no relation: the number at the end of the row
+          edits[#edits + 1] = { from = token.from, to = close, text = "\\quad{\\scriptstyle " .. mark .. "}" }
+        end
+      end
+    end
+  end
+  if #notes == 0 then
+    return nil
+  end
+  table.sort(edits, function(a, b) return a.from > b.from end)
+  for _, e in ipairs(edits) do
+    tex = tex:sub(1, e.from - 1) .. e.text .. tex:sub(e.to + 1)
+  end
+  return tex, notes
+end
+
+-- the note below a formula: (1) normalized weights, one line per tag
+local function tag_notes(notes)
+  local blocks = pandoc.Blocks({})
+  for k, note in ipairs(notes) do
+    local para = pandoc.Para({ pandoc.Str("(" .. k .. ")"), pandoc.Space() })
+    para.content:extend(pandoc.utils.blocks_to_inlines(pandoc.read(note, "latex").blocks))
+    blocks:insert(para)
+  end
+  return pandoc.Div(blocks, pandoc.Attr("", { "tag-notes" }))
+end
+
+-- displayed formulas: $$ ... $$ (Math) or a raw \begin{align*} ... (a raw
+-- inline in a paragraph, or a raw block)
+local function untag_html(blocks)
+  local out = pandoc.List()
+  local changed = false
+  for _, b in ipairs(blocks) do
+    local notes = pandoc.List()
+    local function rewrite(el)
+      local tex, found = untag(el.text, #notes)
+      if tex then
+        el.text = tex
+        notes:extend(found)
+        return el
+      end
+    end
+    if b.t == "Para" or b.t == "Plain" then
+      b = b:walk({
+        Math = function(m) return m.mathtype == "DisplayMath" and rewrite(m) or nil end,
+        RawInline = function(r) return is_tex(r.format) and rewrite(r) or nil end,
+      })
+    elseif b.t == "RawBlock" and is_tex(b.format) then
+      b = rewrite(b) or b
+    end
+    out:insert(b)
+    if #notes > 0 then
+      out:insert(tag_notes(notes))
+      changed = true
+    end
+  end
+  return changed and out or nil
+end
+
 -- Inserts a space request, or makes an earlier one cover it where a request
 -- here would offer a page break between things that belong together. At most
 -- 30 lines, i.e. well below a page.
@@ -450,7 +654,8 @@ end
 
 local function Blocks(blocks)
   if FORMAT:match 'html' then
-    return keep_next_html(blocks)
+    local untagged = untag_html(blocks)
+    return keep_next_html(untagged or blocks) or untagged
   elseif not FORMAT:match 'latex' then
     return nil
   end

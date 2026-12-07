@@ -9,7 +9,8 @@ $web-font-path: false;
 // CSS of the sheets:
 // 1. indentation of the two block types of filters.lua (.sol, .indent)
 // 2. frames of solutions and hints on screen
-// 3. the toolbar (header.qmd) and printing from the browser
+// 3. displayed formulas: notes of their tags, width
+// 4. the toolbar (header.qmd) and printing from the browser
 
 /* The two block types of filters.lua: indented by one list level,
    i.e. aligned with the text of the subtasks a), b), ... */
@@ -73,6 +74,30 @@ ol[type="a"] > li::marker {
 /* Sub-items (i), (ii), ... as in the PDF (the HTML would show i., ii., ...) */
 ol[type="i"] > li::marker {
     content: "(" counter(list-item, lower-roman) ") ";
+}
+
+/* The notes below a formula that replace its tags with text in the HTML
+   (filters.lua): "(1) normalized weights", smaller, right below the formula */
+.tag-notes {
+    font-size: 0.875em;
+    margin: -0.5rem 0 1rem 1em;
+
+    p {
+        margin: 0 0 0.15rem;
+    }
+}
+
+/* A displayed formula that MathJax can't break to the width of the text
+   column (_quarto/mathjax.html) gets a scroll bar instead of running into
+   the margin with the table of contents. min-width: MathJax sets it on
+   formulas with a tag. Screen only: a scroll box would cut the formula off
+   in print. */
+@media screen {
+    mjx-container[jax="CHTML"][display="true"] {
+        overflow-x: auto;
+        overflow-y: hidden;
+        min-width: 0 !important;
+    }
 }
 
 /* Toolbar (header.qmd): one line of buttons, stays at the top while scrolling;
@@ -177,6 +202,12 @@ html {
 
     p + p:has(> .math.display:only-child) {
         break-before: avoid;
+    }
+
+    /* the notes of a formula's tags (filters.lua) stay with the formula */
+    .tag-notes {
+        break-before: avoid;
+        break-inside: avoid;
     }
 
     /* figures side by side (layout-ncol) stay side by side: Quarto stacks them
