@@ -87,9 +87,9 @@ ol[type="i"] > li::marker {
     }
 }
 
-/* A displayed formula that MathJax can't break to the width of the text
-   column (_quarto/mathjax.html) gets a scroll bar instead of running into
-   the margin with the table of contents. min-width: MathJax sets it on
+/* A displayed formula that still doesn't fit the text column (on a phone, or
+   one that can't be broken; _quarto/mathjax.html) gets a scroll bar instead of
+   running into the margin with the table of contents. min-width: MathJax sets it on
    formulas with a tag. Screen only: a scroll box would cut the formula off
    in print. */
 @media screen {

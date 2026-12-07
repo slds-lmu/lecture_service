@@ -1,6 +1,6 @@
 -- filters.lua
 --
--- Lua filters of the exercise sheets, in two passes (the list at the end):
+-- Lua filters of the exercise sheets, in three passes (the list at the end):
 --
 -- 1. The block types of the exercise sheets (README.md#layout):
 --
@@ -38,6 +38,9 @@
 -- 3. Tags with text in displayed formulas, HTML only (in the second pass):
 --    a number over the relation of their row, the text in a note below the
 --    formula (see untag below).
+--
+-- 4. Formulas with a command MathJax doesn't know stop the render of the HTML
+--    (third pass, see check_mathjax below).
 
 local function latex_env(div, env)
   return {
@@ -141,6 +144,29 @@ local function Div(div)
   if div.classes:includes("indent") and FORMAT:match("latex") then
     return latex_env(div, "indent-block")
   end
+  -- Tables side by side (::: {layout-ncol=2}): Quarto lays out the blocks of the
+  -- div only after this filter, so a space request in front of a table (Table
+  -- below) would become a layout cell of its own and the tables would stack.
+  -- The tables get none; the div gets one for the longest table.
+  if FORMAT:match("latex") and (div.attributes["layout-ncol"] or div.attributes["layout-nrow"]
+      or div.attributes["layout"]) then
+    local rows = 0
+    div = div:walk({
+      Table = function(t)
+        t.attributes["sheet-layout"] = "1"
+        local n = 0
+        for _, body in ipairs(t.bodies) do
+          n = n + #body.body
+        end
+        rows = math.max(rows, n)
+        return t
+      end
+    })
+    if rows > 0 and rows <= 10 then
+      return { pandoc.RawBlock("tex", "\\Needspace{" .. (rows + 5) .. "\\baselineskip}"), div }
+    end
+    return div
+  end
 end
 
 -- 2. Page breaks
@@ -204,6 +230,10 @@ end
 local function Table(t)
   if FORMAT:match 'latex' then
     natural_widths(t)
+    if t.attributes["sheet-layout"] then  -- side by side: Div has requested the space
+      t.attributes["sheet-layout"] = nil
+      return t
+    end
     local nrows = 0
     for _, body in ipairs(t.bodies) do
       nrows = nrows + #body.body
@@ -720,9 +750,61 @@ local function Blocks(blocks)
   return out
 end
 
--- the two passes, in this order: Quarto runs the filters of a returned list
+-- 4. Commands in formulas that MathJax doesn't know (HTML only)
+--
+-- MathJax shows such a command as red raw TeX, without any error, while the PDF
+-- may accept it (graphicx's \scalebox, \vspace, ...) or stop on it (mathtools'
+-- \coloneqq). The render of the HTML stops with the command, the formula and what
+-- to write instead. The list comes from testing MathJax 4.1.3; latex-math's
+-- \hdots is mapped in header.qmd instead.
+local mathjax_lacks = {
+  scalebox = "drop it", resizebox = "drop it", rotatebox = "drop it", reflectbox = "drop it",
+  raisebox = "drop it", ensuremath = "drop it", centering = "drop it",
+  vspace = "a row end with space, \\\\[1ex]", smallskip = "a row end with space, \\\\[1ex]",
+  medskip = "a row end with space, \\\\[1ex]", bigskip = "a row end with space, \\\\[1ex]",
+  hfill = "\\quad or \\qquad", linebreak = "\\\\ in align*",
+  intertext = "end the align*, write the text, start a new align*",
+  shortintertext = "end the align*, write the text, start a new align*",
+  textsc = "\\text{...}", textsl = "\\textit{...}", textmd = "\\text{...}", emph = "\\textit{...}",
+  uline = "\\underline{...}", nicefrac = "\\frac{...}{...} or a/b", mathbbm = "latex-math's \\I or \\mathbb",
+  mathclap = "\\smash{...}, or write it out", mathllap = "write it out", mathrlap = "write it out",
+  coloneqq = ":=", eqqcolon = "=:", Coloneqq = "::=", vcentcolon = ":",
+  xRightarrow = "\\overset{...}{\\Rightarrow}", xleftrightarrow = "\\overset{...}{\\longleftrightarrow}",
+  lparen = "(", rparen = ")", llbracket = "[\\![", rrbracket = "]\\!]", Perp = "\\perp\\!\\!\\!\\perp",
+  overbracket = "\\overbrace{...}", underbracket = "\\underbrace{...}", mathversion = "\\boldsymbol{...}",
+  textdegree = "^\\circ", degree = "^\\circ", euro = "\\text{EUR}", pounds = "\\text{GBP}",
+  textbackslash = "\\backslash", textasciitilde = "\\sim", textquotedblleft = "``",
+}
+local mathjax_lacks_env = { dcases = "cases", rcases = "cases" }
+
+local function check_mathjax(text)
+  local function stop(what, instead)
+    assert(false, "\n\nThe HTML can't show " .. what .. ": MathJax doesn't know it and would show it as"
+      .. " red raw TeX (README: Math). Write instead: " .. instead .. ". In the formula:\n  "
+      .. text:gsub("%s+", " "):sub(1, 300) .. "\n")
+  end
+  for cmd in text:gmatch("\\(%a+)") do
+    if mathjax_lacks[cmd] then
+      stop("\\" .. cmd, mathjax_lacks[cmd])
+    end
+  end
+  for env in text:gmatch("\\begin{(%a+)%*?}") do
+    if mathjax_lacks_env[env] then
+      stop("the environment " .. env, mathjax_lacks_env[env])
+    end
+  end
+end
+
+local function check_math(el)
+  if FORMAT:match("html") and (el.t == "Math" or (is_tex(el.format) and is_display_env(el.text))) then
+    check_mathjax(el.text)
+  end
+end
+
+-- the three passes, in this order: Quarto runs the filters of a returned list
 -- one after the other
 return {
   { Div = Div, Para = Para, Plain = Para },
   { Table = Table, Blocks = Blocks },
+  { Math = check_math, RawInline = check_math, RawBlock = check_math },
 }

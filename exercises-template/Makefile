@@ -56,10 +56,13 @@ deps:
 SHARED := _quarto _quarto.yml _lecture.yml _lecture quarto.mk Makefile data latex-math
 CHECKED = $(if $(strip $(chapters)),$(if $(filter $(SHARED),$(chapters)),$(CHAPTERS),$(filter $(CHAPTERS),$(chapters))),$(CHAPTERS))
 
-# Renders the outputs of these chapters and fails if a render fails, an exercise PDF has a
-# "Solution" label, i.e. a solution block the exercise profile didn't remove, or a PDF shows
-# Jupyter's placeholder for an HTML-only output (a widget). -layout keeps the label on a line
-# of its own (Xpdf's pdftotext, e.g. in Git for Windows, joins lines).
+# Renders the outputs of these chapters and fails if a render fails (also: a formula with a
+# command MathJax doesn't know, filters.lua), an exercise PDF has a "Solution" label, i.e. a
+# solution block the exercise profile didn't remove, a PDF shows Jupyter's placeholder for an
+# HTML-only output (a widget), or text runs into the right margin of a PDF (_quarto/margins.awk:
+# long inline code or formulas, formulas or tables wider than the line; reported for all
+# sheets of the chapter). -layout keeps the label on a line of its own (Xpdf's pdftotext, e.g.
+# in Git for Windows, joins lines).
 check:
 	@command -v pdftotext > /dev/null || { echo "make check needs pdftotext (poppler or Xpdf)"; exit 1; }
 	@if [ -z "$(strip $(CHAPTERS))" ]; then echo "no chapter with Quarto sheets yet (folder whose Makefile includes quarto.mk): nothing checked"; \
@@ -74,7 +77,11 @@ check:
 			if pdftotext "$$all" - | grep -qE 'Unable to display output for mime type|<IPython\.core\.display\.'; then \
 				echo "FAILED: $$all shows a notebook output the PDF can't display (HTML/JavaScript only): use a static plot"; exit 1; \
 			fi; \
+			for p in "$$pdf" "$$all"; do \
+				pdftotext -bbox "$$p" - | awk -v pdf="$$p" -f _quarto/margins.awk || margin=1; \
+			done; \
 		done; \
+		[ -z "$$margin" ] || { echo "split long formulas over lines, shorten inline code (README: Math, Code)"; exit 1; }; \
 	done
 
 update:

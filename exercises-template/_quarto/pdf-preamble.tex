@@ -19,6 +19,11 @@
 % which pandoc writes as enumerate*; enumitem's [inline] option defines
 % that environment.
 \usepackage[inline]{enumitem}
+% Sub-items (i), (ii), ... of a subtask, and bullet lists inside one, stay with the
+% subtask's text: no page break right before such a nested list (LaTeX would offer
+% one there, e.g. after a subtask that asks a question with "?" and lists its parts).
+\setlist[enumerate,2]{beginpenalty=10000}
+\setlist[itemize,2]{beginpenalty=10000}
 % Reproducible PDFs: the same source gives the same file, so a re-render doesn't
 % change the committed PDFs. Otherwise pdfTeX writes the time of the render, a
 % file ID derived from it and its version banner into the file.
