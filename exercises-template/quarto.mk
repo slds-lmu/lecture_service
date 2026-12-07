@@ -29,23 +29,27 @@ solpdf:
 
 # exercise-only HTML (not committed, not part of all): make exhtml
 # --profile=exercise: without solutions, whatever profile the environment sets
+# cleans up itself: in "make all exhtml clean", make would skip the second clean
 exhtml:
 	for file in $(SHEETS); do \
 		quarto render $$file --profile=exercise --to html --output "$${file%.qmd}_ex.html" || exit 1; \
 	done
 	quarto run ../_quarto/compact-html.ts $(SHEETS:.qmd=_ex.html)
+	"$(MAKE)" clean
 
 expdf:
 	for file in $(SHEETS); do \
 		quarto render $$file --profile=exercise --to pdf --output "$${file%.qmd}_ex.pdf" || exit 1; \
 	done
 
+# (<sheet>.tex, .log, .aux: left behind by a failed PDF render)
 clean:
 	rm -rf *_files
 	rm -rf *-preview.html
 	rm -rf *.out.ipynb
 	rm -rf ../.quarto
 	rm -rf *.rmarkdown
+	rm -f $(SHEETS:.qmd=.tex) $(SHEETS:.qmd=.log) $(SHEETS:.qmd=.aux)
 
 # only the PDFs of the sheets in this folder (none in a folder without sheets)
 copy-all:
@@ -58,9 +62,15 @@ copy-all:
 # A kernel that waits for input would make nbconvert wait forever: TORCH_INSTALL=0 stops the
 # R package torch (loaded by mlr3verse) from asking whether to download libtorch, and a cell
 # that runs longer than 30 minutes (timeout, in seconds) stops with an error.
+# One BLAS/OpenMP thread unless set (e.g. make notebooks OMP_NUM_THREADS=4): the exercise data
+# are small, and multithreaded BLAS on small matrices made notebooks many times slower (one
+# logistic regression: 1.3 s with 1 thread, 45 s with 8); parallel code uses processes
+# (n_jobs, future), which this doesn't limit.
 notebooks:
 	for nb in $(NOTEBOOKS); do \
-		TORCH_INSTALL=0 $(JUPYTER) nbconvert --to notebook --execute --inplace \
+		TORCH_INSTALL=0 OMP_NUM_THREADS=$${OMP_NUM_THREADS:-1} \
+			OPENBLAS_NUM_THREADS=$${OPENBLAS_NUM_THREADS:-1} MKL_NUM_THREADS=$${MKL_NUM_THREADS:-1} \
+			$(JUPYTER) nbconvert --to notebook --execute --inplace \
 			--ExecutePreprocessor.timeout=1800 --config ../_quarto/compact_png.py $$nb || exit 1; \
 	done
 
