@@ -1,6 +1,6 @@
 // Makes the rendered HTML of a sheet ~540 KB (~40%) smaller. Only visible change: the small
 // icon in front of the entries of the "Notebooks" list is gone (2. below).
-// Run by `make solhtml` / `make exhtml` (quarto.mk): quarto run _quarto/compact-html.ts <sheet>.html ...
+// Run by `make solhtml` (quarto.mk): quarto run _quarto/compact-html.ts <sheet>.html ...
 // 1. The theme CSS (Bootstrap, flatly, theme.scss) goes into a <style> block. Pandoc embeds it
 //    as a percent-encoded data URI (1.5x its size) because it contains "</" (Quarto's SVG icons);
 //    inside <style>, only "</style" would end the block.

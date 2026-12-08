@@ -37,7 +37,11 @@ if (!(window.MathJax && window.MathJax.version)) {
 //   would be broken inside its fractions: there it scrolls sideways (theme.scss).
 // Measured once the page is typeset, and again when a solution or hint opens
 // (some browsers don't lay out a closed one, so its formulas have no width
-// yet), when a tab is shown and when the window width changes.
+// yet), when a tab is shown and when the window width changes. MathJax's own
+// options can't replace this: "scale" and "linebreak" measure only when a
+// formula is typeset, i.e. not in a closed solution and not after a resize
+// (tested in the pilot round 9), and scaling alone draws a formula that is as
+// wide as the PDF line at about half its size in a 1000 px window.
 const FIT_MIN_SCALE = 0.8;
 
 function fitMath(root) {
@@ -73,7 +77,11 @@ function fitMath(root) {
   }
 }
 
-// typesets the formulas again, from their TeX source, with line breaking
+// typesets the formulas again, from their TeX source, with line breaking; one
+// call after the other (opening all solutions at once calls it per solution),
+// so that one call doesn't switch line breaking off while another typesets
+let breakQueue = Promise.resolve();
+
 function breakMath(doc, items) {
   const options = doc.outputJax.options;
   const parents = items.map((item) => item.typesetRoot.parentNode);
@@ -81,8 +89,10 @@ function breakMath(doc, items) {
     item.removeFromDocument(true);
     doc.math.remove(item);
   });
-  options.displayOverflow = "linebreak";
-  window.MathJax.typesetPromise(parents).finally(() => {
+  breakQueue = breakQueue.then(() => {
+    options.displayOverflow = "linebreak";
+    return window.MathJax.typesetPromise(parents);
+  }).catch(() => {}).finally(() => {
     options.displayOverflow = "overflow";
   });
 }

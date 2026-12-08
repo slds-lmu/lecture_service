@@ -58,9 +58,9 @@
 % content: Quarto turns panel-tabsets into subsubsections after the Lua
 % filters have run, so they can only be caught here (exercise headings are
 % kept with what follows them by filters.lua).
-% Tab titles are often followed by a caption line that itself requires
-% 8 lines (see filters.lua), so they must request heading
-% (incl. its surrounding skips, ~4-5 lines) + that
+% Tab titles are often followed by a line ending with ":" that itself requires
+% 8 lines (see filters.lua), so they request the heading (incl. its
+% surrounding skips, ~4-5 lines) + that
 \AddToHook{cmd/subsubsection/before}{\Needspace{14\baselineskip}}
 % Figures stay where they are written (a figure in a solution must not float
 % out of it): H for every figure without its own position, e.g. a grid of

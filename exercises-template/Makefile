@@ -2,7 +2,7 @@
 # Synced from lecture_service (exercises-template/, see README.md); don't edit it here.
 # The targets of a single chapter are in quarto.mk (e.g. make -C trees all).
 
-.PHONY: help all new-sheet deps check update
+.PHONY: help all new-sheet check update
 
 # chapter folders: those whose Makefile includes quarto.mk (not data/, *-tex/, ...)
 CHAPTERS := $(patsubst %/Makefile,%,$(shell grep -l 'quarto\.mk' */Makefile 2> /dev/null))
@@ -13,14 +13,14 @@ BRANCH = $(or $(shell git symbolic-ref --short refs/remotes/origin/HEAD 2> /dev/
 
 help:
 	@echo "Targets for all exercise sheets (run in exercises/):"
-	@echo "  all        build the committed outputs of every chapter, one after the other"
+	@echo "  all        build the committed outputs of every chapter, one after the other:"
+	@echo "             <sheet>.html next to the sheet, <sheet>_ex.pdf in exercises-pdf/"
 	@echo "             (in a single chapter: make -C <chapter> all, see quarto.mk)"
 	@echo "  new-sheet  create a sheet and its notebooks from _quarto/example/:"
 	@echo "             make new-sheet chapter=<chapter> sheet=<sheet>"
-	@echo "  deps       install the missing R packages the sheets need to render"
 	@echo "  check      render check as in CI: [chapters=\"<changed entries of exercises/>\"], default all chapters"
 	@echo "  update     update the shared files from lecture_service: [branch=main]"
-	@echo "See README.md for the rules and details."
+	@echo "See SHEET_CONTRACT.md for the rules of a sheet, README.md for the build."
 
 # one chapter after the other: they share ../.quarto, which clean deletes
 all:
@@ -46,9 +46,6 @@ new-sheet:
 	@cp _quarto/example/sol_example_py.ipynb "$(chapter)/sol_$(sheet)_py.ipynb"
 	@echo "created $(chapter)/$(sheet).qmd, sol_$(sheet)_R.ipynb, sol_$(sheet)_py.ipynb; notebook links (check repo and branch):"; grep 'url:' "$(chapter)/$(sheet).qmd"
 
-deps:
-	Rscript _quarto/deps.R
-
 # make check [chapters="<entries>"]: the changed top-level entries of exercises/ (CI: those of
 # the pull request, plus latex-math). A shared entry among them checks every chapter; otherwise
 # the chapters among them are checked (none if e.g. only legacy folders changed). Without
@@ -56,7 +53,8 @@ deps:
 SHARED := _quarto _quarto.yml _lecture.yml _lecture quarto.mk Makefile data latex-math
 CHECKED = $(if $(strip $(chapters)),$(if $(filter $(SHARED),$(chapters)),$(CHAPTERS),$(filter $(CHAPTERS),$(chapters))),$(CHAPTERS))
 
-# Renders the outputs of these chapters and fails if a render fails (also: a formula with a
+# Renders the HTML and both PDFs of these chapters, in the chapter folders (the PDF with
+# solutions only for this check: it isn't committed), and fails if a render fails (also: a formula with a
 # command MathJax doesn't know, filters.lua), an exercise PDF has a "Solution" label, i.e. a
 # solution block the exercise profile didn't remove, a PDF shows Jupyter's placeholder for an
 # HTML-only output (a widget), or text runs into the right margin of a PDF (_quarto/margins.awk:
@@ -81,7 +79,7 @@ check:
 				pdftotext -bbox "$$p" - | awk -v pdf="$$p" -f _quarto/margins.awk || margin=1; \
 			done; \
 		done; \
-		[ -z "$$margin" ] || { echo "split long formulas over lines, shorten inline code (README: Math, Code)"; exit 1; }; \
+		[ -z "$$margin" ] || { echo "split long formulas over lines, shorten inline code or table cells (SHEET_CONTRACT.md: M3, TB2)"; exit 1; }; \
 	done
 
 update:

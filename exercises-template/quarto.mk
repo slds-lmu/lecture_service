@@ -1,7 +1,7 @@
 # Build targets of one chapter folder, included by its Makefile (`include ../quarto.mk`).
 # Synced from lecture_service (exercises-template/, see README.md); don't edit it here.
 
-.PHONY: all solhtml solpdf exhtml expdf clean copy-all notebooks
+.PHONY: all solhtml solpdf expdf clean move-pdf notebooks
 
 # The targets share ../.quarto (deleted by clean) and must run in the given order.
 .NOTPARALLEL:
@@ -11,8 +11,8 @@ SHEETS := $(wildcard *.qmd)
 NOTEBOOKS := $(sort $(filter-out %.out.ipynb,$(wildcard sol_*.ipynb)))
 JUPYTER ?= jupyter
 
-# the committed outputs: <sheet>.html, <sheet>_ex.pdf, <sheet>_all.pdf
-all: expdf solhtml solpdf clean copy-all
+# the committed outputs: <sheet>.html next to the sheet, <sheet>_ex.pdf in exercises-pdf/
+all: expdf solhtml clean move-pdf
 
 # every loop stops at the first failed render (|| exit 1), so make reports it;
 # compact-html.ts then makes the HTML ~40% smaller (comments in the script)
@@ -22,21 +22,14 @@ solhtml:
 	done
 	quarto run ../_quarto/compact-html.ts $(SHEETS:.qmd=.html)
 
+# PDF with solutions: on demand and for make check, not committed (git ignores it); the
+# HTML prints the same with its print options
 solpdf:
 	for file in $(SHEETS); do \
 		quarto render $$file --profile=solution --to pdf --output "$${file%.qmd}_all.pdf" || exit 1; \
 	done
 
-# exercise-only HTML (not committed, not part of all): make exhtml
 # --profile=exercise: without solutions, whatever profile the environment sets
-# cleans up itself: in "make all exhtml clean", make would skip the second clean
-exhtml:
-	for file in $(SHEETS); do \
-		quarto render $$file --profile=exercise --to html --output "$${file%.qmd}_ex.html" || exit 1; \
-	done
-	quarto run ../_quarto/compact-html.ts $(SHEETS:.qmd=_ex.html)
-	"$(MAKE)" clean
-
 expdf:
 	for file in $(SHEETS); do \
 		quarto render $$file --profile=exercise --to pdf --output "$${file%.qmd}_ex.pdf" || exit 1; \
@@ -51,13 +44,14 @@ clean:
 	rm -rf *.rmarkdown
 	rm -f $(SHEETS:.qmd=.tex) $(SHEETS:.qmd=.log) $(SHEETS:.qmd=.aux)
 
-# only the PDFs of the sheets in this folder (none in a folder without sheets)
-copy-all:
+# moves the exercise PDFs of the sheets in this folder to exercises-pdf/ in the lecture root,
+# where they are committed and the course website links them (none in a folder without sheets)
+move-pdf:
 	mkdir -p ../../exercises-pdf
-	$(if $(SHEETS),cp $(SHEETS:.qmd=_ex.pdf) $(SHEETS:.qmd=_all.pdf) ../../exercises-pdf/)
+	$(if $(SHEETS),mv -f $(SHEETS:.qmd=_ex.pdf) ../../exercises-pdf/)
 
 # run the solution notebooks top to bottom and save them with their outputs, the figures
-# as compact 256-color PNGs (_quarto/compact_png.py; README.md#notebooks); needs Jupyter
+# as compact 256-color PNGs (_quarto/compact_png.py; README.md#running-the-notebooks); needs Jupyter
 # with the kernels they declare, and Pillow.
 # A kernel that waits for input would make nbconvert wait forever: TORCH_INSTALL=0 stops the
 # R package torch (loaded by mlr3verse) from asking whether to download libtorch, and a cell

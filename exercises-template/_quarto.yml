@@ -11,6 +11,10 @@ profile:
 metadata-files:
   - _lecture.yml
 theme: [flatly, _quarto/theme.scss]
+# Tables get no column widths, so every cell stays on one line (SHEET_CONTRACT.md, TB2).
+# Otherwise a pipe table with a line longer than 72 characters gets widths from its
+# dashes, usually equal, and math, which can't wrap, runs into the next column.
+tbl-colwidths: false
 format:
   html:
     toc: true
@@ -21,18 +25,13 @@ format:
     include-after-body: _quarto/toolbar.html
     # MathJax with a fixed version: without a url, Quarto picks one itself (v3
     # with embed-resources), and a Quarto upgrade could change it for every
-    # lecture at once. Its options (line breaking) are in _quarto/mathjax.html.
+    # lecture at once. Its options (fitting wide formulas) are in _quarto/mathjax.html.
     html-math-method:
       method: mathjax
       url: "https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-chtml.js"
     # a list, so that a lecture's include-in-header (_lecture.yml) is added
     include-in-header:
       - _quarto/mathjax.html
-    # HTML only: as a global knitr option it would also reach the PDF, where knitr
-    # then sizes the figures by their 300 dpi (a 5in figure becomes 15.6in wide)
-    knitr:
-      opts_chunk:
-        fig.retina: 1.5  # knitr figures at 1.5x their display size (default 2x): ~40% smaller, same size on the page
   pdf:
     pdf-engine: pdflatex
     papersize: a4
