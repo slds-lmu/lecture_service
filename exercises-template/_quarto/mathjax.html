@@ -4,6 +4,20 @@
 // the check keeps a MathJax that is already loaded.
 if (!(window.MathJax && window.MathJax.version)) {
   window.MathJax = {
+    tex: {
+      // ":" and \mid are relations in TeX, and a formula is broken across lines at
+      // its relations: {f : f(x) = ...} would be broken right after "{f", P(y | x)
+      // after "y". Both are marked as places where not to break (after MathJax's
+      // own filters, hence the 10; ":=" is one operator by then and stays a place
+      // to break).
+      postFilters: [[({data}) => {
+        data.root.walkTree((node) => {
+          if (node.isKind("mo") && (node.getText() === ":" || node.getText() === "\u2223")) {
+            node.attributes.set("linebreak", "nobreak");
+          }
+        });
+      }, 10]]
+    },
     output: {
       // displayed formulas at their natural width; fitMath() below fits the
       // ones wider than the text column
@@ -31,8 +45,7 @@ if (!(window.MathJax && window.MathJax.version)) {
 
 // A displayed formula wider than the text column:
 // - up to a quarter wider: drawn smaller, to fit. A line break would split it
-//   at the first relation that comes, e.g. after "{f" in {f : ...} (":" is a
-//   relation in TeX);
+//   at the first relation that comes, often right after its left-hand side;
 // - wider: broken across lines, except on a phone (600 px or less), where it
 //   would be broken inside its fractions: there it scrolls sideways (theme.scss).
 // Measured once the page is typeset, and again when a solution or hint opens

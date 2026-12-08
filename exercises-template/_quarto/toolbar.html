@@ -65,7 +65,8 @@ below the title and shows only the buttons and options for what the sheet has. -
 
   // the Print… button names the parts left out (of those the sheet has), so a choice remembered
   // from an earlier sheet is visible before printing. A sheet with none of the parts (e.g. an
-  // exercise HTML without hints) gets a plain Print button instead of an empty menu.
+  // in-class sheet whose solutions are only discussed in the session) gets a plain Print button
+  // instead of an empty menu.
   const printBtn = document.getElementById('print-btn');
   const anyPart = Object.values(has).some(Boolean);
   if (!anyPart) {

@@ -6,21 +6,23 @@
 -- 1. The block types (contract L1):
 --   ::: {.sol}     solution of the preceding subtask; kept only with the "solution"
 --                  profile. HTML: <details> with a "Solution" summary; PDF: the
---                  frame solution-block of pdf-preamble.tex.
+--                  label, then the solution, indented (the list environment
+--                  solution-block of pdf-preamble.tex).
 --   ::: {.hint}    hint; in both profiles. HTML: <details> with the label "Hint"
 --                  (or the label attribute); PDF: the label, then the hint.
 --   ::: {.indent}  embeds, images and included tables of a subtask (contract T3); PDF: the
 --                  list environment indent-block of pdf-preamble.tex.
---   A line starting with # inside a paragraph stops the render.
+--   A fence ::: or a line starting with # inside a paragraph, and a block
+--   ::: {.solution}, stop the render.
 --
 -- 2. Page breaks in the PDF: space requests (\Needspace, pdf-preamble.tex) in front
 --    of what must not be separated from what follows it (contract, section 7). Tab
 --    titles are handled in pdf-preamble.tex: Quarto makes them only after the
 --    filters. In the HTML, a paragraph ending with ":" is kept with what follows
---    when printed (class keep-next, theme.scss).
+--    when printed (class keep-next, theme.scss). A displayed formula needs nothing:
+--    written directly below its text (contract M1), it is part of that paragraph.
 --
--- 3. Formulas in the HTML: a command MathJax doesn't know stops the render;
---    ":" and \mid get \nobreak around them (for the line breaks of mathjax.html).
+-- 3. Formulas in the HTML: a command MathJax doesn't know stops the render.
 
 local function latex_env(div, env)
   return {
@@ -28,17 +30,6 @@ local function latex_env(div, env)
     div,
     pandoc.RawBlock("latex", "\\end{" .. env .. "}")
   }
-end
-
--- first block from position i on, skipping raw HTML such as </summary>
-local function next_significant(blocks, i)
-  for j = i, #blocks do
-    local c = blocks[j]
-    if not (c.t == "RawBlock" and c.format:match("html")) then
-      return c
-    end
-  end
-  return nil
 end
 
 -- Every space request is the strict \Needspace: it breaks only if the space is
@@ -52,13 +43,12 @@ end
 
 -- label, then content: in HTML a <details> with the label as <summary>; in PDF
 -- the label, kept with the first lines of the content (a code chunk or a Div
--- such as a tabset: the label plus a tab title's 14 lines; text: a few lines).
--- \nopagebreak after the label: inside a solution frame, where \Needspace does
--- nothing (pdf-preamble.tex), it alone keeps the label with what follows.
+-- such as a tabset: the label plus a tab title's 14 lines; text: a few lines)
+-- by a space request in front of it and \nopagebreak after it.
 local function collapsible(label, content)
   local blocks = pandoc.Blocks({})
   if FORMAT:match("latex") then
-    local nxt = next_significant(content, 1)
+    local nxt = content[1]
     blocks:insert(needspace((nxt and (nxt.t == "Div" or nxt.t == "CodeBlock")) and 16 or 6))
     blocks:insert(pandoc.RawBlock("latex", pandoc.write(pandoc.Pandoc({ pandoc.Plain({ label }) }), "latex")
       .. "\\nopagebreak"))
@@ -73,20 +63,38 @@ local function collapsible(label, content)
   return blocks
 end
 
--- A tab title or heading needs a blank line before it (contract C4). Without
--- one, Pandoc reads "### Python" as text of the paragraph above and the tab is
--- silently missing; stop the render instead. (Not after an embed: Quarto pastes
--- the cells in as blocks.) assert, not error(): Quarto turns error() into a log
--- line that doesn't stop the render.
+-- Two mistakes that Pandoc reads as plain text, so that the outputs are silently
+-- wrong; the render stops instead. (assert, not error(): Quarto turns error() into
+-- a log line that doesn't stop the render.)
+-- - A fence ::: directly below a line of text (contract L1): no block is made, and
+--   a solution written like this would be printed in the exercise PDF.
+-- - A tab title or heading without a blank line before it (contract C4): "### Python"
+--   becomes text of the paragraph above and the tab is missing. (Not after an
+--   embed: Quarto pastes the cells in as blocks.)
 local function Para(para)
   local inl = para.content
-  for i = 2, #inl - 1 do
-    if inl[i - 1].t == "SoftBreak" and inl[i].t == "Str" and inl[i].text:match("^#+$")
-        and inl[i + 1].t == "Space" then
+  for i, x in ipairs(inl) do
+    if x.t == "Str" and x.text:match("^:::") then
+      assert(false, "\n\nA fence ::: inside a paragraph: an opening fence needs a blank line before it"
+        .. " (SHEET_CONTRACT.md, L1), and a closing fence the fence it closes:\n  "
+        .. pandoc.utils.stringify(para) .. "\n")
+    end
+    if x.t == "Str" and x.text:match("^#+$") and i > 1 and inl[i - 1].t == "SoftBreak"
+        and inl[i + 1] and inl[i + 1].t == "Space" then
       assert(false, "\n\nA line starting with # inside a paragraph: a heading or tab title needs a"
         .. " blank line before it (if the # is text, move it away from the start of the line):\n  "
         .. pandoc.utils.stringify(para) .. "\n")
     end
+  end
+end
+
+-- ::: {.solution} is Quarto's own proof type "Solution": printed in every profile, so
+-- also in the exercise PDF. (Quarto hands its proof blocks, .proof / .remark /
+-- .solution, to a filter as Proof nodes, not as Divs.)
+local function Proof(proof)
+  if proof.type == "Solution" then
+    assert(false, "\n\nA block ::: {.solution}: a solution is ::: {.sol} (SHEET_CONTRACT.md, S1)."
+      .. " Quarto prints a .solution block as a proof, also in the exercise PDF.\n")
   end
 end
 
@@ -97,17 +105,10 @@ local function Div(div)
     if not quarto.project.profile:includes("solution") then
       return {}
     end
-    local blocks = collapsible(pandoc.Strong("Solution"), div.content)
+    div.content = collapsible(pandoc.Strong("Solution"), div.content)
     if FORMAT:match("latex") then
-      -- the space request goes in front of the frame: inside it, a break right
-      -- at its start would leave the start of the line alone at the bottom of a page
-      local request = blocks:remove(1)
-      div.content = blocks
-      local env = latex_env(div, "solution-block")
-      table.insert(env, 1, request)
-      return env
+      return latex_env(div, "solution-block")
     end
-    div.content = blocks
     return div
   end
   if div.classes:includes("hint") then
@@ -120,25 +121,16 @@ local function Div(div)
   -- Tables side by side (::: {layout-ncol=2}): Quarto lays out the blocks of the
   -- div only after this filter, so a space request in front of a table (Table
   -- below) would become a layout cell of its own and the tables would stack.
-  -- The tables get none; the div gets one for the longest table.
+  -- They are marked and get none: Quarto sets the row as one box, which can't
+  -- break across pages anyway.
   if FORMAT:match("latex") and (div.attributes["layout-ncol"] or div.attributes["layout-nrow"]
       or div.attributes["layout"]) then
-    local rows = 0
-    div = div:walk({
+    return div:walk({
       Table = function(t)
         t.attributes["sheet-layout"] = "1"
-        local n = 0
-        for _, body in ipairs(t.bodies) do
-          n = n + #body.body
-        end
-        rows = math.max(rows, n)
         return t
       end
     })
-    if rows > 0 and rows <= 10 then
-      return { needspace(rows + 5), div }
-    end
-    return div
   end
 end
 
@@ -148,7 +140,7 @@ end
 -- a table of up to 10 rows requests the space for all of them.
 local function Table(t)
   if FORMAT:match("latex") then
-    if t.attributes["sheet-layout"] then  -- side by side: Div has requested the space
+    if t.attributes["sheet-layout"] then  -- side by side: no request (Div)
       t.attributes["sheet-layout"] = nil
       return t
     end
@@ -160,49 +152,6 @@ local function Table(t)
       return { needspace(nrows + 5), t }
     end
   end
-end
-
--- Display math written as its own block (a blank line before it): LaTeX would
--- start a new paragraph with it (an empty line above the formula) and may break
--- the page between the line that leads to it and the formula. In the PDF it is
--- appended to the paragraph before it, as LaTeX authors write it. Pandoc reads a
--- raw \begin{align*} ... as a raw block or as a paragraph holding a raw inline,
--- in the format "latex" or "tex".
-local display_envs = { align = true, equation = true, gather = true, multline = true,
-  flalign = true, alignat = true, eqnarray = true }
-
-local function is_tex(format)
-  return format == "latex" or format == "tex"
-end
-
-local function is_display_env(text)
-  local env = text:match("^%s*\\begin{(%a+)%*?}")
-  return env ~= nil and display_envs[env] == true
-end
-
-local function is_display(inline)
-  return (inline.t == "Math" and inline.mathtype == "DisplayMath")
-    or (inline.t == "RawInline" and is_tex(inline.format) and is_display_env(inline.text))
-end
-
--- the inlines of a block that holds only display math, else nil
-local function display_inlines(block)
-  if block.t == "RawBlock" and is_tex(block.format) and is_display_env(block.text) then
-    return { pandoc.RawInline("latex", block.text) }
-  elseif block.t == "Para" then
-    local has_math = false
-    for _, inline in ipairs(block.content) do
-      if is_display(inline) then
-        has_math = true
-      elseif inline.t ~= "Space" and inline.t ~= "SoftBreak" then
-        return nil
-      end
-    end
-    if has_math then
-      return block.content
-    end
-  end
-  return nil
 end
 
 local function is_list(block)
@@ -276,16 +225,21 @@ end
 -- and its hint), one ending with ":" (contract T6), and a bold label that stands
 -- for a heading inside an exercise (**Split points**, **Case 1:** $y = 1$;
 -- contract E1). The space for both is requested
--- in front of the paragraph, and no page break comes after it. Not before
--- display math, which Blocks appends to the paragraph. Returns the lines to
--- request, or nil; true as second value if the request of the next block (a
+-- in front of the paragraph, and no page break comes after it. Returns the lines
+-- to request, or nil; true as second value if the request of the next block (a
 -- table's) is replaced by this one.
 local function kept_with_next(b, nxt)
-  if not ((b.t == "Para" or b.t == "Plain") and nxt) or display_inlines(nxt) then
+  if not ((b.t == "Para" or b.t == "Plain") and nxt) then
     return nil
   end
   if nxt.t == "Div" and nxt.classes:includes("hint") then
     return (take_needspace(nxt) or 6) + 3  -- the hint's label request moves here
+  end
+  -- text that ends with a displayed formula (contract M1) leads into nothing
+  local last = b.content[#b.content]
+  if last and ((last.t == "Math" and last.mathtype == "DisplayMath")
+      or (last.t == "RawInline" and last.format:match("tex"))) then
+    return nil
   end
   local text = pandoc.utils.stringify(b)
   local label = b.content[1] ~= nil and b.content[1].t == "Strong" and not text:match("[%.%?!]%s*$")
@@ -301,9 +255,6 @@ local function kept_with_next(b, nxt)
     local n = nxt.text:match("^\\Needspace{(%d+)\\baselineskip}")
     if n then
       return tonumber(n) + 3, true
-    end
-    if nxt.text:match("^\\begin{indent%-block}") then
-      return 10
     end
   elseif nxt.t == "Figure" or nxt.t == "Table" then
     return 12
@@ -377,16 +328,7 @@ local function Blocks(blocks)
     if skip[i] then
       goto continue
     end
-    local display = display_inlines(b)
-    local prev = out[#out]
-    if display and prev and prev.t == "Para" and not is_display(prev.content[#prev.content] or {}) then
-      -- (after a paragraph that ends with display math, a second formula stays
-      -- its own display: merged, the two would be set without space between them)
-      prev.content:insert(pandoc.SoftBreak())
-      prev.content:extend(display)
-      goto continue
-    end
-    local nxt = next_significant(blocks, i + 1)
+    local nxt = blocks[i + 1]
     -- \@afterheading after a kept block, as after a heading: no page break before
     -- what follows, and the flag is reset when the next paragraph starts
     if leads_on(b, nxt) then
@@ -448,66 +390,18 @@ local mathjax_lacks = {
 }
 local mathjax_lacks_env = { dcases = "cases" }
 
--- position of the } that closes the group opened at i
-local function group_end(text, i)
-  local depth = 0
-  while i <= #text do
-    local c = text:sub(i, i)
-    if c == "\\" then
-      i = i + 1
-    elseif c == "{" then
-      depth = depth + 1
-    elseif c == "}" then
-      depth = depth - 1
-      if depth == 0 then
-        return i
-      end
-    end
-    i = i + 1
-  end
-  return nil
+-- A raw \begin{align*} ... is a formula too: Pandoc reads it as a raw block or a
+-- raw inline, in the format "latex" or "tex".
+local display_envs = { align = true, equation = true, gather = true, multline = true,
+  flalign = true, alignat = true, eqnarray = true }
+
+local function is_tex(format)
+  return format == "latex" or format == "tex"
 end
 
--- MathJax breaks a formula that is much wider than the text column at its
--- relations (mathjax.html), and ":" and \mid count as relations: {f : f(x) = ...}
--- would be broken right after "{f", P(y \mid x) after "y". \nobreak around them
--- keeps them where they are. Left alone: the argument of \text{...} and the like,
--- of \label, \color, ..., an environment's name and its column spec (array's
--- {c:c}); \: is a space.
-local verbatim_arg = { mbox = true, operatorname = true, label = true, ref = true, eqref = true,
-  color = true, textcolor = true, colorbox = true, href = true, url = true, begin = true, ["end"] = true }
-
-local function nobreak_separators(text)
-  local out, i = {}, 1
-  while i <= #text do
-    local c = text:sub(i, i)
-    local piece, len = c, 1
-    if c == "\\" then
-      local name = text:match("^%a+", i + 1)
-      local open = name and (name:match("^text") or verbatim_arg[name])
-        and text:match("^%s*(){", i + 1 + #name)
-      local close = open and group_end(text, open)
-      if close and name == "begin" then  -- and the column spec, if any
-        local spec = text:match("^%s*(){", close + 1)
-        close = spec and group_end(text, spec) or close
-      end
-      if close then
-        len = close - i + 1
-        piece = text:sub(i, close)
-      elseif name == "mid" then
-        len = 4
-        piece = "\\nobreak\\mid\\nobreak "
-      else
-        len = name and #name + 1 or 2
-        piece = text:sub(i, i + len - 1)
-      end
-    elseif c == ":" then
-      piece = "\\nobreak:\\nobreak "
-    end
-    out[#out + 1] = piece
-    i = i + len
-  end
-  return table.concat(out)
+local function is_display_env(text)
+  local env = text:match("^%s*\\begin{(%a+)%*?}")
+  return env ~= nil and display_envs[env] == true
 end
 
 local function check_math(el)
@@ -529,16 +423,12 @@ local function check_math(el)
       stop("the environment " .. env, mathjax_lacks_env[env])
     end
   end
-  if el.text:find(":", 1, true) or el.text:find("\\mid", 1, true) then
-    el.text = nobreak_separators(el.text)
-    return el
-  end
 end
 
 -- the three passes, in this order: Quarto runs the filters of a returned list
 -- one after the other
 return {
-  { Div = Div, Para = Para, Plain = Para },
+  { Div = Div, Para = Para, Plain = Para, Proof = Proof },
   { Table = Table, Blocks = Blocks },
   { Math = check_math, RawInline = check_math, RawBlock = check_math },
 }

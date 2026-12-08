@@ -105,14 +105,13 @@ With exercise files (F7), each heading `## Exercise <N>: <Title>` is followed by
 
 ### 4.6 Solutions
 
-- **S1** Every subtask is followed by exactly one `::: {.sol}` … `:::` block, after the subtask's hint and `.indent` block, starting at the beginning of the line. An exercise with one task has one block after the task. In-class sheets: section 1. Not `.solution`: Quarto reserves that class for proofs. The solutions are part of the sheet (or of its exercise files, F7): there is no separate solution file and no switch in the sheet that shows or hides them. `_ex.pdf` and `_all.pdf` are built from the same file (section 7).
+- **S1** Every subtask is followed by exactly one `::: {.sol}` … `:::` block, after the subtask's hint and `.indent` block, starting at the beginning of the line. An exercise with one task has one block after the task. In-class sheets: section 1. Not `.solution`: Quarto reserves that class for proofs and would print the block in `_ex.pdf` too; the render stops on it. The solutions are part of the sheet (or of its exercise files, F7): there is no separate solution file and no switch in the sheet that shows or hides them. `_ex.pdf` and `_all.pdf` are built from the same file (section 7).
 - **S2** All solution content is inside these blocks: anything outside them appears in `_ex.pdf`. Text that several subtasks need goes into the solution of the first of them; later solutions refer to it ("as in a)").
 - **S3** Lines inside the block are not indented (the block indents itself); 4 leading spaces would turn them into a code block.
 - **S4** There is no other way to mark or hide a solution or hint: no `.solution` class, no `content-visible` / `content-hidden` with `when-profile`, no `<details>` around them.
 - **S5** An optional extra inside a solution (an alternative derivation, an illustration) is a `<details>` with `<summary>**<descriptive title>**</summary>`. This is the only raw HTML in a sheet.
 - **S6** Sub-items are answered in the solution block of their subtask, in order and with their labels: as a list (`(i) …`, `(ii) …`) if every answer is one paragraph, otherwise as paragraphs that start with a bold label (`**(i)** …`), because math, figures and embeds after an answer would have to be indented into the list item, and embeds can't be.
 - **S7** Text that holds for both languages (derivations, interpretation) appears once, outside the tabs; the tabs hold only code and language-specific remarks.
-- **S8** A callout inside a solution is short (about 15 lines in the PDF at most): in the PDF it can't break across pages there, so a callout that doesn't fit starts on the next page and leaves the rest of the page empty. Longer remarks and proofs are text with a bold label.
 
 ### 4.7 Code
 
@@ -142,7 +141,17 @@ With exercise files (F7), each heading `## Exercise <N>: <Title>` is followed by
 
 ### 4.10 Math
 
-- **M1** Inline math is `$…$`. Displayed math is `$$ … $$` or an amsmath environment (`align*`, `gather*`, …) starting on a line of its own, with a blank line before and after, not `\[ … \]`. In the PDF, a formula after a paragraph continues that paragraph.
+- **M1** Inline math is `$…$`. Displayed math is `$$ … $$` or an amsmath environment (`align*`, `gather*`, …), not `\[ … \]`. It starts on a line of its own, directly below the text it continues, without a blank line before it, as in LaTeX; text that continues the sentence follows directly below it:
+
+  ```markdown
+  The empirical risk is
+  $$
+  \riske(\thetav) = \sumin \Lxyit
+  $$
+  where $L$ is the L2 loss.
+  ```
+
+  The formula is then part of the paragraph, and the PDF keeps it with the line before it (section 7). After a blank line it starts a new paragraph: the PDF sets more space above it and may break the page between the text and the formula.
 - **M2** Formulas use the commands of amsmath and amssymb, the macros defined in `latex-math/combined.qmd` (the same as in the slides: `\xv`, `\risk`, `\Np`, …), and `\bm` and `\mathds`, which `header.qmd` maps to `\boldsymbol` and `\mathbb`. Before using a macro, check that `combined.qmd` defines it; otherwise write it out (`\mathcal{N}`). No `\newcommand` in a sheet, no commands of other packages (`\scalebox`, `\coloneqq`, `\mathclap`, `\intertext`, `\vspace`, `\emph` in a formula; `:=` instead of `\coloneqq`), and no macros built on `\ifthenelse` (latex-math's `\pert`), which work neither in the HTML nor in the PDF. Why: MathJax, which shows the formulas of the HTML, knows no other packages and shows such a command as red raw TeX. The render of the HTML stops on the common ones and names the replacement.
 - **M3** `[check]` A displayed formula fits the text width of the PDF: 17 cm, inside a solution or `.indent` block 16 cm. A wider one is split at a relation (`\\` before `=` or `\leq`, aligned with `&`). Inline formulas and inline code can't be broken by LaTeX, so a long one (e.g. `GaussianProcessRegressor`) runs into the margin when it falls at the end of a line: it is written as a displayed formula, shortened, or given a line of its own (e.g. a list item: "- Python: `GaussianProcessRegressor` from …"). (In the HTML, a wide formula is fitted automatically: section 7.)
 - **M4** `\tag{…}` holds only an equation number of at most 4 characters (`\tag{1}`, `\tag{*}`). The reason for a step follows it in the same row, `&= … \quad \text{(normalized weights)}`, or, if the row gets too wide (M3), stands in a sentence after the formula. Why: MathJax reserves the width of a tag on both sides of the formula, so a tag with text pushes the formula into the margin of the HTML.
@@ -151,10 +160,10 @@ With exercise files (F7), each heading `## Exercise <N>: <Title>` is followed by
 
 ### 4.11 Everything else
 
-- **L1** Every opening fence `::: {…}` has a blank line before it (below a tab title or another fence none is needed): otherwise Pandoc reads it as text of the paragraph above, and a solution is printed in `_ex.pdf` without its label, which `make check` doesn't notice. The only block types are `.sol`, `.hint`, `.indent`, `.panel-tabset`, `.callout-note` (learning goals), `.callout-tip`, `.callout-warning`, `.proof` and layout blocks (G3, TB1), whose cells may be plain blocks `::: {}` (e.g. a label and its table). `.content-visible` / `.content-hidden` occur only with `when-format`, for a variant of the same content in the HTML or the PDF.
+- **L1** Every opening fence `::: {…}` has a blank line before it (below a tab title or another fence none is needed): otherwise Pandoc reads it as text of the paragraph above, and a solution would be printed in `_ex.pdf`; the render stops on such a fence. The only block types are `.sol`, `.hint`, `.indent`, `.panel-tabset`, `.callout-note` (learning goals), `.callout-tip`, `.callout-warning`, `.proof` and layout blocks (G3, TB1), whose cells may be plain blocks `::: {}` (e.g. a label and its table). `.content-visible` / `.content-hidden` occur only with `when-format`, for a variant of the same content in the HTML or the PDF.
 - **L2** No raw LaTeX outside formulas, since the HTML drops it: no `{=latex}` blocks, `\vspace`, `\newpage`, `\noindent`, `\hfill`, `\\`, `\needspace`, `\textbf`, `\textit`, `\texttt`, `\emph` (in text `**x**`, `*x*` and `` `x` ``; inside a formula `\textbf`, `\textit` and `\texttt` are fine). No raw HTML except S5.
-- **L3** The only shortcodes are `include` (B1, TB4, F7), `embed` (C1) and `{{< pagebreak >}}` between two blocks at the beginning of the line, if the PDF needs a page break; inside `.sol` and `.indent` it has no effect in the PDF.
-- **L4** Links are `[text](url)`; a data file is linked as `https://github.com/slds-lmu/<repo>/blob/<branch>/exercises/data/<file>`. Footnotes are `^[text]`; in a solution, the PDF sets them at the end of the solution block.
+- **L3** The only shortcodes are `include` (B1, TB4, F7), `embed` (C1) and `{{< pagebreak >}}` between two blocks at the beginning of the line, if the PDF needs a page break.
+- **L4** Links are `[text](url)`; a data file is linked as `https://github.com/slds-lmu/<repo>/blob/<branch>/exercises/data/<file>`. Footnotes are `^[text]`.
 
 ## 5. Rules for the notebooks
 
@@ -186,7 +195,7 @@ For a sheet that conforms, the template delivers:
 - **`<sheet>_ex.pdf`**, in `exercises-pdf/`: tasks and hints. Solution blocks are removed from it, not hidden.
 - **`<sheet>_all.pdf`**, on demand (F5): tasks, hints and solutions, both languages one after the other.
 
-The PDFs look like the HTML printed from the browser: A4, sans-serif text at 10pt, 2 cm margins, callouts in the HTML's colours, solutions marked by a line on the left. In them, the template guarantees these page breaks, and no others:
+The PDFs look like the HTML printed from the browser: A4, sans-serif text at 10pt, 2 cm margins, callouts in the HTML's colours; a solution is indented under its label "Solution" (the browser's printout also draws a line on its left). In them, the template guarantees these page breaks, and no others:
 
 1. Code of any length breaks across pages, and long code lines are wrapped.
 2. A figure stays where it is written.
@@ -194,7 +203,8 @@ The PDFs look like the HTML printed from the browser: A4, sans-serif text at 10p
 4. The labels "Solution" and "Hint" and a tab title stay with the first lines of their content.
 5. A code block doesn't start in the last lines of a page.
 6. A table of up to 10 rows is not split.
-7. Text that ends with a colon (T6) and a bold label (E1) stay with the start of the block after them; a subtask stays with its hint and with the start of its `.indent` block.
-8. A displayed formula stays with the paragraph before it.
+7. Text that ends with a colon (T6) and a bold label (E1) stay with the start of the block after them; a subtask stays with its hint, with the start of its sub-items (T4) and with the start of its `.indent` block.
+8. A displayed formula stays with the line before it in its paragraph (M1).
+9. No line of a paragraph stands alone at the top or the bottom of a page.
 
-Everything else may be separated by a page break. A sheet doesn't rely on more and doesn't work around it with raw LaTeX; `{{< pagebreak >}}` (L3) is the only manual tool. Printing the HTML from the browser keeps 3, 4, 7 (for text ending with a colon) and 8 as well.
+Everything else may be separated by a page break. A sheet doesn't rely on more and doesn't work around it with raw LaTeX; `{{< pagebreak >}}` (L3) is the only manual tool. Printing the HTML from the browser keeps 3, 7 (for text ending with a colon) and 8 as well, and of 4 the tab titles: there, the label "Solution" or "Hint" can stand alone at the bottom of a page.

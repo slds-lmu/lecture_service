@@ -3,14 +3,12 @@
 % LaTeX setup for the PDF output of the exercise sheets.
 %
 % filters.lua turns the two block types of the sheets into the two
-% environments at the end of this file. Both indent their content by one list
-% level (\leftmargini), i.e. align it with the text of the subtasks a), b), ...:
-% - solution-block (::: {.sol}): an mdframed frame with a vertical line on the
-%   left that marks the solution
-% - indent-block (::: {.indent}): indentation only, a plain list environment,
-%   so its content breaks into pages like any other text
+% environments at the end of this file: solution-block (::: {.sol}) and
+% indent-block (::: {.indent}). Both indent their content by one list level
+% (\leftmargini), i.e. align it with the text of the subtasks a), b), ..., and
+% are plain list environments, so their content breaks into pages like any
+% other text.
 
-\usepackage{mdframed}
 % fvextra: fancyvrb plus line breaking in code blocks and outputs (breaklines below)
 \usepackage{fvextra}
 \usepackage{needspace}
@@ -41,18 +39,9 @@
 % The space requests are the strict \Needspace, as in filters.lua: \needspace
 % would offer a cheap page break even where there is room.
 \BeforeBeginEnvironment{Shaded}{\Needspace{4\baselineskip}}
-% Inside the frame of solution-block (end of this file), \Needspace does
-% nothing: mdframed collects the content in a box and splits it afterwards, so
-% a space request there would measure the page outside the box and could force
-% a break anywhere. There, the \nopagebreak after labels (filters.lua) and
-% LaTeX's own rules after headings keep things together.
-\makeatletter
-\newcommand{\sheetframenoneedspace}{\renewcommand{\Needspace}{\@ifstar{\@gobble}{\@gobble}}}
-\makeatother
-\AtBeginEnvironment{solution-block}{\sheetframenoneedspace}
-% A solution frame always gets its space above: a "no break" flag still set from
-% a kept paragraph (filters.lua) or a tab title, with no paragraph started since
-% (e.g. a subtask that ends with code), would remove it.
+% A solution may start a new page: a "no break" flag still set from a kept
+% paragraph (filters.lua) or a tab title, with no paragraph started since (e.g.
+% a subtask that ends with code), would glue it to what stands before it.
 \BeforeBeginEnvironment{solution-block}{\par\csname @nobreakfalse\endcsname}
 % Keep the tab titles of tabsets (R/Python, ...) with the first lines of their
 % content: Quarto turns panel-tabsets into subsubsections after the Lua
@@ -67,9 +56,6 @@
 % figures (layout-nrow), which Quarto's fig-pos option doesn't reach.
 \usepackage{float}
 \floatplacement{figure}{H}
-% gap between the vertical line of a solution and its text
-\newlength{\indentframegap}
-\setlength{\indentframegap}{0.5em}
 % pdfLaTeX stops at a Unicode character it has no definition for. Notebook code,
 % comments and outputs use some (Greek letters, sub- and superscripts, math
 % symbols, cli's check marks); they are drawn with the math fonts. mlr3 prints
@@ -138,29 +124,32 @@
 % line, and an output indented wider than the page (e.g. sklearn's nested reprs) ran
 % off the page, giving blank pages and invisible lines.
 % The grey background of code is drawn line by line by fvextra (bgcolor) instead of
-% Pandoc's Shaded box (framed's snugshade): that box can't break inside the frame of
-% solution-block, and a code block longer than a page lost its last lines there.
+% Pandoc's Shaded box (framed's snugshade): that box can't break inside another
+% box, and a code block longer than a page lost its last lines there.
 % (Pandoc defines Shaded only for a sheet with highlighted code.)
 \AtBeginDocument{%
   \ifdefined\Shaded\renewenvironment{Shaded}{}{}\fi
   \DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\},fontsize=\small,breaklines,bgcolor=shadecolor}%
   \RecustomVerbatimEnvironment{verbatim}{Verbatim}{breaklines,breakanywhere,breakautoindent=false,%
     listparameters=\addtolength{\topsep}{\parskip}}}
-% (a footnote in a solution is set at the end of the frame: mdframed can't put
-% it at the bottom of the page)
-\mdfdefinestyle{sheetblock}{topline=false,bottomline=false,rightline=false,%
-  innerrightmargin=0pt,innertopmargin=0pt,innerbottommargin=0pt}
-\newmdenv[style=sheetblock,linewidth=1pt,linecolor=black,%
-  leftmargin=\dimexpr\leftmargini-\indentframegap\relax,innerleftmargin=\indentframegap]{solution-block}
-% not mdframed: a frame without a line would only add mdframed's splitting into
-% pages, which moves an unbreakable figure to the next page and leaves the
-% subtask that leads into it behind
+% The two block environments: a list without labels, indented by one list level.
+% Not a frame (mdframed, tcolorbox): a frame collects its content in a box and
+% splits it into pages itself, so space requests don't work inside it, an
+% unbreakable figure moves to the next page without the text that leads into
+% it, and callouts and footnotes can't be set as elsewhere.
 \newenvironment{indent-block}{%
   \list{}{\setlength{\leftmargin}{\leftmargini}\setlength{\rightmargin}{0pt}%
     \setlength{\itemindent}{0pt}\setlength{\listparindent}{0pt}%
     \setlength{\topsep}{0pt}\setlength{\partopsep}{0pt}%
     \setlength{\itemsep}{0pt}\setlength{\parsep}{\parskip}}%
   \item\relax}{\endlist}
+% A solution is set the same way, but the lists inside it stay first-level lists
+% (indentation, spacing), as if the solution weren't a list itself: the list
+% depth is lowered inside it.
+\makeatletter
+\newenvironment{solution-block}{\begin{indent-block}\global\advance\@listdepth\m@ne}%
+  {\global\advance\@listdepth\@ne\end{indent-block}}
+\makeatother
 % Look of the HTML printed from the browser (together with fontsize, geometry
 % and colorlinks in _quarto.yml): sans-serif text (formulas stay serif),
 % headings not bold, title and subtitle left-aligned without author and date

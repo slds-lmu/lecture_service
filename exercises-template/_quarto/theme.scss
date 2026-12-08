@@ -182,15 +182,9 @@ html {
         break-before: avoid;
     }
 
-    /* a paragraph holding only display math stays with the paragraph before it
-       (in the PDF, filters.lua appends the formula to that paragraph) */
-    p:has(+ p > .math.display:only-child) {
-        break-after: avoid;
-    }
-
-    p + p:has(> .math.display:only-child) {
-        break-before: avoid;
-    }
+    /* (a displayed formula needs no rule: written directly below its text,
+       contract M1, it is part of the paragraph, and the browser doesn't break
+       the page between a line and the formula below it) */
 
     /* figures side by side (layout-ncol) stay side by side: Quarto stacks them
        below 768px, and a printed page is narrower */
@@ -201,7 +195,8 @@ html {
     /* printed hints and solutions are expanded: their labels without the
        disclosure triangle, as in the PDF, and kept with the start of their
        content (a code block that doesn't fit moves to the next page, see pre
-       below) */
+       below). Chromium doesn't honour the break rule here (the content of a
+       <details> sits in a slot), so a label can end a page there. */
     body.print-options summary {
         list-style: none;
 
@@ -259,14 +254,9 @@ html {
         margin: 2cm;
     }
 
-    #solution-buttons-header {
-        display: none !important;
-    }
-
-    .quarto-header, #quarto-header,
-    .quarto-sidebar, #quarto-sidebar,
-    .quarto-margin-sidebar, #quarto-margin-sidebar,
-    .nav-footer, #footer {
+    /* the toolbar and the table of contents, the only sidebar of a sheet */
+    #solution-buttons-header,
+    #quarto-margin-sidebar {
         display: none !important;
     }
 
@@ -288,16 +278,11 @@ html {
         background: white;
     }
 
-    .main {
-        max-width: 100% !important;
-        margin: 0 !important;
-    }
-
     h1, h2, h3 {
         page-break-after: avoid;
     }
 
-    pre, blockquote, .cell-output {
+    pre, .cell-output {
         page-break-inside: avoid;
     }
 

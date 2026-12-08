@@ -64,17 +64,19 @@ grep -HnE '\{=latex\}|\\(needspace|vspace|newpage|noindent|bigbreak|lz|dlz|texti
 awk 'FNR == 1 {p = ""; f = 0} /^ *```/ {f = !f} !f && /^ *:::+ *\{/ && p ~ /[^ ]/ && p !~ /^ *(:::|#|[{][{]<)/ {print FILENAME ":" FNR ": " $0} {p = $0}' $S
 # headings other than "## Exercise <N>: <Title>", outside code; in an exercise file, any (F7)
 awk 'FNR == 1 {f = 0} /^ *```/ {f = !f} !f && /^#{1,2} / && (FILENAME ~ /_exercises\// || !/^## Exercise [0-9]+: /) {print FILENAME ":" FNR ": " $0}' $S
+# a displayed formula after a blank line, with the text it follows (M1)
+awk 'FNR == 1 {p = ""; q = ""; f = 0} /^ *```/ {f = !f} !f && p !~ /[^ ]/ && q != "" && /^ *([$][$]|\\begin[{](align|gather|equation|multline|flalign|alignat))/ && q !~ /^ *(:::|#|[{][{]<|[|]|!\[|```|<)|([$][$]( *[{]#eq-[^}]*[}])?|\\end[{][a-z]+[*]?[}]) *$/ {print FILENAME ":" FNR ": " q} {p = $0} /[^ ]/ {q = $0}' $S
 # text directly above code, a table, a figure or a tabset that doesn't end with a colon (T6)
 awk -v x='(:|^ *(:::.*|```.*|[|].*|#+ .*|[{][{]<.*|[*][*].*|[$][$]))$' 'FNR==1 {p=""; f=0} /^ *```/ {if (!f && p != "" && p !~ x) print FILENAME ":" n ": " p; f=!f; p=$0; next} f {next} /^ *([|]|!\[|[{][{]< embed|::: *[{][.]panel-tabset)/ && p != "" && p !~ x {print FILENAME ":" n ": " p} NF {p=$0; n=FNR}' $S
 ```
 
-The grep also lists code and macros that are fine where they stand (`\texttt` or `\hat\theta` inside a formula, `df.columns` in code); judge each hit by its rule. The awk lists candidates for T6: add the colon where the text leads into the block ("Get data" → "Get data:"), not after a sentence that merely precedes it. What no grep finds, and needs reading: solutions outside `.sol` (S2), indentation (T2, T3), learning goals (E2), both languages for every code task (C2), where each image comes from (a script in `rsrc/` or `figure_man/`, F4, F6), `ex_` notebooks next to the sheet (F3), the notebooks' kernels, `import` and `setup` cells (N1, N2).
+The grep also lists code and macros that are fine where they stand (`\texttt` or `\hat\theta` inside a formula, `df.columns` in code); judge each hit by its rule. The two last awk commands list candidates. M1: delete the blank line where the formula continues the text shown; leave it where the formula starts a new paragraph, and where the formula is not indented like its text (a formula at the margin below a list item belongs to no item: indent it, or leave it). T6: add the colon where the text leads into the block ("Get data" → "Get data:"), not after a sentence that merely precedes it. What no grep finds, and needs reading: solutions outside `.sol` (S2), indentation (T2, T3), learning goals (E2), both languages for every code task (C2), where each image comes from (a script in `rsrc/` or `figure_man/`, F4, F6), `ex_` notebooks next to the sheet (F3), the notebooks' kernels, `import` and `setup` cells (N1, N2).
 
 **3.3 Fix.** How much freedom a finding gives:
 
 | Kind | Examples | What to do |
 |---|---|---|
-| Formal: the words, formulas and code stay | raw LaTeX layout (L2), `\textbf{x}`, `\texttt{x}` in text (L2; inside a formula they stay), `\[…\]` (M1), `\mathds{1}`, `\hat\thetav` (M5), a colon at a lead-in (T6), tabset `group` and titles (C2, C3), a missing blank line (C4, H1), indentation (T2, S3), `fig-pos` (G3), learning goals `1)` → `1.` (E2), YAML keys (Y1), the sheet header (B1) | apply |
+| Formal: the words, formulas and code stay | raw LaTeX layout (L2), `\textbf{x}`, `\texttt{x}` in text (L2; inside a formula they stay), `\[…\]` and the blank line before a formula (M1), `\mathds{1}`, `\hat\thetav` (M5), a colon at a lead-in (T6), tabset `group` and titles (C2, C3), a missing blank line (C4, H1), indentation (T2, S3), `fig-pos` (G3), learning goals `1)` → `1.` (E2), YAML keys (Y1), the sheet header (B1) | apply |
 | Rewrite: typeset differently or moved, the meaning stays | a text tag moved out of `\tag` (M4); a formula too wide, split (M3); an embed, image or table include moved into `.indent` (T3); a figure chunk → a script saving the PNG at the chunk's size (F6, G1), a table computed in a chunk → a script (TB4); chunks of a sheet share one R session, so figures and tables that share setup code come from one script; a chunk that shows code → notebook cells, or a fenced block if the code can't run (C1, C2, C6); a hand-made image moved to `figure_man/` (F4, G2); an `ex_` notebook removed as F3 says, embeds and `notebook-view` pointed at the `sol_` notebook, deleted only with the user's yes; a hand-made solution or hint wrapper → `.sol` / `.hint` (S4, H1); several solution blocks of a subtask merged (S1); `\coloneqq` and similar replaced (M2); a heading inside an exercise → bold label, a heading line in a callout → its `title` (E1, E5); a raw LaTeX page-break hack dropped, also one printed by a chunk (L2); a cell renamed or the `setup` cell added (N2, N3); exercises renumbered, subtasks relettered, or steps `(i)` made subtasks, each with its own `.sol` (E1, T1), with every reference updated ("as in c)", "Exercise 3") | apply, look at the spot in the outputs, list it in the report |
 | Content: something is missing, would be invented, or would be shown to other students | a `content-visible` / `content-hidden` block with `when-profile` (e.g. one version per lecture group; the template builds one version for all, E3, S4), an interactive figure only for the HTML (a chunk with `eval=knitr::is_html_output()`, plotly), which becomes one static figure for both outputs (F6, N6), learning goals (E2), a missing solution (S1), the second language of a code task (C2), a notebook that fails (N5), a widget output (N6), an exercise title | ask; write it only with the user's yes, and list it as added for the author's review |
 
@@ -93,6 +95,8 @@ make -C exercises check chapters="<chapter>"
 | Message or symptom | Fix |
 |---|---|
 | `A line starting with # inside a paragraph` | a blank line before the tab title or heading (C4) |
+| `A fence ::: inside a paragraph` | a blank line before the opening fence (L1); a closing fence without its opening one is deleted |
+| `A block ::: {.solution}` | `::: {.sol}` (S1) |
 | `The HTML can't show \…: MathJax doesn't know it` | the replacement the message names (M2) |
 | LaTeX `Undefined control sequence` | a macro `latex-math/combined.qmd` doesn't define: write it out (M2) |
 | LaTeX `Extra }` or `Missing $ inserted` | an unbraced macro after an accent, or `\ ` at a line end (M5) |
@@ -102,7 +106,7 @@ make -C exercises check chapters="<chapter>"
 | the render stops with a message about R: `The rmarkdown package is not available`, or no R found | a code chunk left in the sheet (the render runs no R): convert it (C6, fix classes in 3.3) |
 | a script in `rsrc/` stops with `there is no package called …`, or a ggplot layer is missing | `library(<package>)` at the top of the script, the package in the lecture's environment file (F6, N9) |
 | `make check`: `contains a "Solution" label` | a solution block the exercise profile didn't remove: a hand-made wrapper (S4) |
-| `:::` printed in a PDF, or solution text in `_ex.pdf` without a label | a blank line before the fence (L1), or solution text outside `.sol` (S2) |
+| solution text in `_ex.pdf` | solution text outside `.sol` (S2) |
 | `make check`: `shows a notebook output the PDF can't display` | a static plot (N6) |
 | `make check`: text in the right margin (page and words) | split the formula at a relation (M3), shorten inline code, take text out of a table (TB2) |
 | the lettering restarts, or text is set as code | indentation (T2, T3, S3) |
