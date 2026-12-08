@@ -1,0 +1,19 @@
+# Synced from lecture_service (exercises-template/); don't edit it here.
+
+/.quarto/
+
+# what a failed or interrupted render leaves in a chapter (make clean deletes it)
+/*/*_files/
+/*/*-preview.html
+/*/*.out.ipynb
+/*/*.rmarkdown
+
+# PDFs in a chapter folder: <sheet>_ex.pdf until `make all` moves it to exercises-pdf/
+# in the lecture root (committed there), <sheet>_all.pdf from `make solpdf` or `make check`
+# (never committed)
+/*/*_ex.pdf
+/*/*_all.pdf
+
+# Re-include what the root .gitignore of lectures synced with lecture_service
+# ignores (exercises/*/*.tex) but the sheets need: the LaTeX preamble of the template
+!_quarto/*.tex
